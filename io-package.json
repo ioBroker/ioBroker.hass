@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "hass",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "titleLang": {
       "en": "Home Assistant",
       "de": "Home Assistant",
@@ -29,6 +29,19 @@
       "uk": "Підключення Home Assistant для ioBroker"
     },
     "news": {
+      "2.3.1": {
+        "en": "The port of Home Assistant (`native.port`) is no longer listed by js-controller 8 as a port used by the instance (`common.declareUsedResources: false`)",
+        "de": "Der Port von Home Assistant (`native.port`) wird von JS-Controller 8 nicht mehr als Instanz-Port aufgeführt (`common.declareUsedResources: false`)",
+        "ru": "Порт Home Assistant (`native.port`) больше не указан js-controller 8 как порт, используемый экземпляром (`common.declareUsedResources: false`)",
+        "pt": "A porta do Home Assistant (`native.port`) não é mais listada pelo js-controller 8 como a porta usada pela instância (`common.declareusedResources: false`)",
+        "nl": "De poort van Home Assistant (`native.port`) wordt door js-controller 8 niet langer vermeld als poort die door de instantie wordt gebruikt (`common.declareUsedResources: false`)",
+        "fr": "Le port de Home Assistant (« native.port ») n'est plus répertorié par js-controller 8 comme port utilisé par l'instance (« common.DeclarUsedResources : false »)",
+        "it": "La porta di Home Assistant (`native.port`) non è più elencata da js-controller 8 come porta usata dall'istanza (`common.declareUsedResources: false`)",
+        "es": "El puerto de Home Assistant (`native.port`) ya no aparece en js-controller 8 como puerto utilizado por la instancia (`common.declareUsedResources: false`)",
+        "pl": "Port Home Assistant (`native.port`) nie jest już wymieniany przez js-controller 8 jako port używany przez instancję (`common.declareUsedResources: false ')",
+        "uk": "Порт домашнього помічника (`native.port`) більше не вказано js-контролером 8 як порт, який використовується екземпляром (`common.declareusedResources: false`)",
+        "zh-cn": "js-controller 8 不再将 Home Assistant（`native.port`）的端口列为实例使用的端口（`common.DeclareUsedResources: false`）"
+      },
       "2.3.0": {
         "en": "Do not show the misleading 'Allowed field keys' hint for services without fields (#79)\nAdded the option \"Ignore certificate errors\" to connect to Home Assistant with a self-signed certificate (#88)\nFixed the issues reported by the repository checker (#217)",
         "de": "Für Dienste ohne Felder den Hinweis „Erlaubte Feldtasten“ nicht anzeigen (#79)\nOption „Fehler ignorieren“ hinzugefügt, um Home Assistant mit einem Zertifikat zu verbinden (#88)\nDie vom Repository-Checker gemeldeten Probleme behoben. #217",
@@ -106,19 +119,6 @@
         "pl": "Próbował zachować niestandardowe ustawienia obiektów podczas ich aktualizacji nowymi danymi z HASS",
         "uk": "При оновленні нових даних від HASS",
         "zh-cn": "在用 HASS 的新数据更新对象时尝试保留对象的自定义设置"
-      },
-      "2.0.3": {
-        "en": "Adapter was updated and migrated to TypeScript\nAdded roles for states and added debouncing for reading states from hass",
-        "de": "Adapter wurde aktualisiert und auf TypeScript migriert\nHinzugefügt Rollen für Staaten und hinzugefügt Debouncing für Lesezustände aus hass",
-        "ru": "Адаптер был обновлен и перенесен на TypeScript\nДобавлены роли для штатов и добавлены отговорки для чтения штатов из хэша",
-        "pt": "O adaptador foi atualizado e migrado para TypeScript\nAdicionado papéis para estados e debuncing adicionado para estados de leitura de hass",
-        "nl": "Adapter is bijgewerkt en gemigreerd naar TypeScript\nToegevoegde rollen voor staten en toegevoegd debouncing voor het lezen van staten uit hass",
-        "fr": "Adaptateur a été mis à jour et migré vers TypeScript\nAjout de rôles pour les états et ajout de débonflage pour les états de lecture de hass",
-        "it": "L'adattatore è stato aggiornato e migrato a TypeScript\nAggiunti i ruoli per gli stati e aggiunto debouncing per la lettura di stati da hass",
-        "es": "Adaptador fue actualizado y migrado a TipoScript\nFunciones adicionales para los estados y desembolsos añadidos para la lectura de estados de hass",
-        "pl": "Adapter został zaktualizowany i przeniesiony do TypeScript\nDodano role dla państw i dodano debouncing do czytania stanów z hass",
-        "uk": "Адаптер був оновлений і мігрований до TypeScript\nДодано ролі для штатів і додано деблінг для читання станів з",
-        "zh-cn": "适应器被更新并迁移到 TypeScript\n添加状态角色, 添加读状态的解跳"
       }
     },
     "localLinks": {

@@ -177,7 +177,7 @@ with object path patterns (see above).
 <!--
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 2.3.1 (2026-11-30)
 * (@GermanBluefox) The port of Home Assistant (`native.port`) is no longer listed by js-controller 8 as a port used by the instance (`common.declareUsedResources: false`)
 
 ### 2.3.0 (2026-11-24)
@@ -195,12 +195,6 @@ with object path patterns (see above).
 
 ### 2.1.2 (2026-10-13)
 - (@GermanBluefox) Fixed the build: 2.1.1 was not published to npm
-
-### 2.1.1 (2026-09-14)
-- (copilot) Adapter requires node.js >= 22 now
-- (@rockbaer2007) Exclude patterns starting with `entities.` filter single objects (e.g. `entities.*.*.device_class`) without dropping the entity
-- (@rockbaer2007) Reduced resync noise and raised the default object warning limit to 30000 for large installations
-- (@GermanBluefox) State changes received during the initial synchronization are applied afterward instead of being lost
 
 Older changes can be found in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

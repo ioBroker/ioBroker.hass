@@ -1,4 +1,10 @@
 # Older changes
+## 2.1.1 (2026-09-14)
+- (copilot) Adapter requires node.js >= 22 now
+- (@rockbaer2007) Exclude patterns starting with `entities.` filter single objects (e.g. `entities.*.*.device_class`) without dropping the entity
+- (@rockbaer2007) Reduced resync noise and raised the default object warning limit to 30000 for large installations
+- (@GermanBluefox) State changes received during the initial synchronization are applied afterward instead of being lost
+
 ## 2.1.0 (2026-05-16)
 * (mokusone) Added optional entity exclude filter with glob patterns, configurable via the admin UI, plus a verbose-logging toggle for inspecting matches
 * (@klein0r) Use `/core/` instead of `/api/` when connecting to supervisor directly (e.g., in ha app)
