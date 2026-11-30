@@ -177,6 +177,9 @@ with object path patterns (see above).
 <!--
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The port of Home Assistant (`native.port`) is no longer listed by js-controller 8 as a port used by the instance (`common.declareUsedResources: false`)
+
 ### 2.3.0 (2026-11-24)
 * (GermanBluefox) Do not show the misleading 'Allowed field keys' hint for services without fields (#79)
 * (GermanBluefox) Added the option "Ignore certificate errors" to connect to Home Assistant with a self-signed certificate (#88)

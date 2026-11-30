@@ -126,6 +126,7 @@
     },
     "platform": "Javascript/Node.js",
     "mode": "daemon",
+    "declareUsedResources": false,
     "icon": "hass.svg",
     "enabled": true,
     "compact": true,
