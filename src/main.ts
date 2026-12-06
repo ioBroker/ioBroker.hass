@@ -512,6 +512,50 @@ class HassAdapter extends Adapter {
         return stats;
     }
 
+    /**
+     * Deletes the state_boolean objects that versions before 2.4 created for every entity, of entities
+     * that are not on/off (e.g. sensor). Only entities that HASS reported in this sync are checked, so an
+     * incomplete entity list (e.g. while HASS starts) deletes nothing. deleteStaleObjects does not find
+     * them: after a start of the adapter it only knows the objects of the current sync.
+     */
+    private async deleteObsoleteBooleanStates(noBooleanStateIds: Set<string>): Promise<number> {
+        if (!noBooleanStateIds.size || this.stopped) {
+            return 0;
+        }
+        let existing: Record<string, ioBroker.Object>;
+        try {
+            existing = await this.getForeignObjectsAsync(`${this.namespace}.entities.*.state_boolean`, 'state');
+        } catch (err) {
+            if (!this.stopped) {
+                this.log.warn(`Cannot read the state_boolean objects: ${err}`);
+            }
+            return 0;
+        }
+        let deletedCount = 0;
+        for (const id of Object.keys(existing)) {
+            if (this.stopped) {
+                break;
+            }
+            if (!noBooleanStateIds.has(id)) {
+                continue;
+            }
+            if (hasCustomConfig(existing[id])) {
+                this.log.debug(`Keeping "${id}": object holds custom adapter configuration`);
+                continue;
+            }
+            try {
+                await this.delForeignObjectAsync(id);
+                delete this.hassObjects[id];
+                deletedCount++;
+            } catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Error deleting object ${id}: ${err}`);
+                }
+            }
+        }
+        return deletedCount;
+    }
+
     private async deleteStaleObjects(expectedObjects: Set<string>): Promise<number> {
         const objectsToDelete: string[] = [];
         let knownCount = 0;
@@ -572,6 +616,8 @@ class HassAdapter extends Adapter {
         let excludedCount = 0;
         let excludedObjectCount = 0;
         const excludedIds: string[] = [];
+        /** state_boolean objects of entities that are not on/off (reported by HASS in this sync) */
+        const noBooleanStateIds = new Set<string>();
 
         for (let e = 0; e < entities.length; e++) {
             const entity = entities[e];
@@ -651,12 +697,14 @@ class HassAdapter extends Adapter {
                 }
 
                 // Boolean state for entities that are on/off: switchable if the domain has turn_on/turn_off.
-                // Other entities get none, an existing one of an older version is deleted as stale.
+                // Other entities get none, an existing one of an older version is deleted.
                 const booleanKind = getBooleanStateKind(serviceType, services);
                 const boolStateId = `${channelId}.state_boolean`;
-                if (booleanKind && this.isObjectIdExcluded(boolStateId)) {
+                if (!booleanKind) {
+                    noBooleanStateIds.add(boolStateId);
+                } else if (this.isObjectIdExcluded(boolStateId)) {
                     excludedObjectCount++;
-                } else if (booleanKind) {
+                } else {
                     expectedObjects.add(boolStateId);
                     const booleanObj: ioBroker.StateObject = {
                         _id: boolStateId,
@@ -785,7 +833,9 @@ class HassAdapter extends Adapter {
             }
         }
 
-        const deletedCount = await this.deleteStaleObjects(expectedObjects);
+        const deletedCount =
+            (await this.deleteStaleObjects(expectedObjects)) +
+            (await this.deleteObsoleteBooleanStates(noBooleanStateIds));
         if (this.stopped) {
             return;
         }
