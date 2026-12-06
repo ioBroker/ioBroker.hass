@@ -38,22 +38,23 @@ npm run release-major
 TypeScript class-based adapter. Source in `src/`, compiled output in `build/`.
 
 - **src/main.ts** — `HassAdapter` class extending `Adapter`. Daemon mode entry point. Handles:
-  - Connecting to Home Assistant and syncing entities/services into ioBroker objects
-  - `parseStates()` — maps HASS entities, attributes, and services to ioBroker channels/states
-  - `onStateChange()` — converts ioBroker commands (`ack=false`) into HASS `callService()` calls, supporting both direct values (single-field services) and JSON-stringified objects (multi-field services)
-  - Object/state synchronization via `syncObjects`/`syncStates`
+    - Connecting to Home Assistant and syncing entities/services into ioBroker objects
+    - `parseStates()` — maps HASS entities, attributes, and services to ioBroker channels/states
+    - `onStateChange()` — converts ioBroker commands (`ack=false`) into HASS `callService()` calls, supporting both direct values (single-field services) and JSON-stringified objects (multi-field services)
+    - Object/state synchronization via `syncObjects`/`syncStates`
 
 - **src/lib/hass.ts** — `HASS` class extending `EventEmitter`. WebSocket client for Home Assistant with:
-  - Auto-reconnect (3s delay)
-  - Message ID tracking for request-response correlation
-  - Methods: `getConfig`, `getStates`, `getServices`, `getPanels`, `callService`
-  - Events: `connected`, `disconnected`, `error`, `state_changed`
+    - Auto-reconnect (3s delay)
+    - Message ID tracking for request-response correlation
+    - Methods: `getConfig`, `getStates`, `getServices`, `getPanels`, `callService`
+    - Events: `connected`, `disconnected`, `error`, `state_changed`
 
 The codebase uses **callback-based async** (no promises/async-await).
 
 ## Testing
 
 Tests use Mocha with two ioBroker-specific frameworks:
+
 - `@iobroker/legacy-testing` — spins up a js-controller instance for integration tests (`test/testAdapter.js`)
 - `@iobroker/testing` — validates package.json and io-package.json structure (`test/testPackageFiles.js`)
 
