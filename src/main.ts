@@ -10,6 +10,7 @@ import {
     getRenamedParts,
     toBooleanState,
 } from './lib/objectSync';
+import { buildServiceCall, getObsoleteServiceObjectIds, getServiceObjects, SERVICES_FOLDER } from './lib/services';
 
 interface HassAdapterConfig {
     host: string;
@@ -20,6 +21,8 @@ interface HassAdapterConfig {
     excludePatterns: RegExp[];
     verboseFilterLog: boolean;
     cleanupExcludedOnStart: boolean;
+    /** Create objects for all services of Home Assistant under services.<domain>.<service> */
+    serviceObjects: boolean;
 }
 
 interface HassEntity {
@@ -204,7 +207,10 @@ class HassAdapter extends Adapter {
 
     private hassConnected: boolean = false;
     private hass: HASS | null = null;
-    private readonly hassObjects: Record<string, ioBroker.ChannelObject | ioBroker.StateObject> = {};
+    private readonly hassObjects: Record<
+        string,
+        ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject
+    > = {};
     private delayTimeout: ReturnType<typeof setTimeout> | null = null;
     private syncDebounceTimeout: ReturnType<typeof setTimeout> | null = null;
     private stopped: boolean = false;
@@ -309,6 +315,11 @@ class HassAdapter extends Adapter {
 
         if (!(this.hassObjects[id] as ioBroker.StateObject).common.write) {
             this.log.warn(`Object ${id} is not writable!`);
+            return;
+        }
+
+        if (id.startsWith(`${this.namespace}.${SERVICES_FOLDER}.`)) {
+            this.callServiceObject(id, state);
             return;
         }
 
@@ -452,7 +463,9 @@ class HassAdapter extends Adapter {
         }
     }
 
-    private async syncObjects(objects: (ioBroker.ChannelObject | ioBroker.StateObject)[]): Promise<{
+    private async syncObjects(
+        objects: (ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject)[],
+    ): Promise<{
         newCount: number;
         updatedCount: number;
     }> {
@@ -518,6 +531,98 @@ class HassAdapter extends Adapter {
      * incomplete entity list (e.g. while HASS starts) deletes nothing. deleteStaleObjects does not find
      * them: after a start of the adapter it only knows the objects of the current sync.
      */
+    /**
+     * Deletes the service objects that are not created anymore: all of them if the option is off,
+     * otherwise those of services that HASS does not report anymore or that are excluded. Domains
+     * that HASS did not report (e.g. while it starts) are kept, and so are objects with custom settings.
+     */
+    private async deleteObsoleteServiceObjects(
+        expected: Set<string>,
+        reportedDomains: Set<string> | null,
+    ): Promise<number> {
+        if (this.stopped) {
+            return 0;
+        }
+        const folderId = `${this.namespace}.${SERVICES_FOLDER}`;
+        let existing: Record<string, ioBroker.Object>;
+        try {
+            // Without a type, js-controller returns only states
+            existing = {
+                ...(await this.getForeignObjectsAsync(`${folderId}.*`, 'channel')),
+                ...(await this.getForeignObjectsAsync(`${folderId}.*`, 'state')),
+            };
+            const folder = await this.getForeignObjectAsync(folderId);
+            if (folder) {
+                existing[folderId] = folder;
+            }
+        } catch (err) {
+            if (!this.stopped) {
+                this.log.warn(`Cannot read the service objects: ${err}`);
+            }
+            return 0;
+        }
+
+        let deletedCount = 0;
+        for (const id of getObsoleteServiceObjectIds(this.namespace, existing, expected, reportedDomains, obj =>
+            hasCustomConfig(obj),
+        )) {
+            if (this.stopped) {
+                break;
+            }
+            try {
+                await this.delForeignObjectAsync(id);
+                delete this.hassObjects[id];
+                deletedCount++;
+            } catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Error deleting object ${id}: ${err}`);
+                }
+            }
+        }
+        return deletedCount;
+    }
+
+    /** Calls the service of a service object (services.<domain>.<service>) with the written value */
+    private callServiceObject(id: string, state: ioBroker.State): void {
+        const { domain, service, fields, response } = this.hassObjects[id].native;
+        const call = buildServiceCall(state.val, fields);
+        if ('error' in call) {
+            this.log.warn(`Cannot call ${domain}.${service}: ${call.error}`);
+            return;
+        }
+        this.log.debug(
+            `Call ${domain}.${service} with data ${JSON.stringify(call.data)} and target ${JSON.stringify(call.target || {})}`,
+        );
+        this.hass!.callService(
+            service,
+            domain,
+            call.data,
+            call.target || {},
+            (err, result) => {
+                if (this.stopped) {
+                    return;
+                }
+                if (err) {
+                    this.log.error(`Cannot call ${domain}.${service}: ${err}`);
+                    const fieldKeys = Object.keys(fields || {});
+                    if (fieldKeys.length) {
+                        this.log.warn(
+                            `Write a JSON string with the service data, e.g. {"${fieldKeys[0]}": ..., "target": {"entity_id": "..."}}. Allowed field keys are: ${fieldKeys.join(', ')}`,
+                        );
+                    }
+                    return;
+                }
+                if (response && result?.response !== undefined) {
+                    // The data returned by the service, e.g. the forecast of weather.get_forecasts
+                    this.setForeignStateAsync(id, { val: JSON.stringify(result.response), ack: true }).catch(
+                        e => !this.stopped && this.log.warn(`Cannot write the response of ${domain}.${service}: ${e}`),
+                    );
+                }
+            },
+            !!response,
+        );
+    }
+
     private async deleteObsoleteBooleanStates(noBooleanStateIds: Set<string>): Promise<number> {
         if (!noBooleanStateIds.size || this.stopped) {
             return 0;
@@ -610,7 +715,7 @@ class HassAdapter extends Adapter {
     }
 
     private async parseStates(entities: HassEntity[], services: HassServices): Promise<void> {
-        const objs: (ioBroker.ChannelObject | ioBroker.StateObject)[] = [];
+        const objs: (ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject)[] = [];
         const states: { id: string; lc?: number; ts?: number; val: ioBroker.StateValue; ack: boolean }[] = [];
         const expectedObjects = new Set<string>();
         let excludedCount = 0;
@@ -833,9 +938,25 @@ class HassAdapter extends Adapter {
             }
         }
 
+        // Objects for all services (also of integrations, e.g. dreame_vacuum.vacuum_clean_segment)
+        const serviceObjects = this.config.serviceObjects
+            ? getServiceObjects(this.namespace, services, id => {
+                  const excluded = this.isObjectIdExcluded(id);
+                  if (excluded) {
+                      excludedObjectCount++;
+                  }
+                  return excluded;
+              })
+            : [];
+        objs.push(...serviceObjects);
+
         const deletedCount =
             (await this.deleteStaleObjects(expectedObjects)) +
-            (await this.deleteObsoleteBooleanStates(noBooleanStateIds));
+            (await this.deleteObsoleteBooleanStates(noBooleanStateIds)) +
+            (await this.deleteObsoleteServiceObjects(
+                new Set(serviceObjects.map(obj => obj._id)),
+                this.config.serviceObjects ? new Set(Object.keys(services)) : null,
+            ));
         if (this.stopped) {
             return;
         }

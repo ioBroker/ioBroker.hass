@@ -1,6 +1,11 @@
 /** Patterns starting with this prefix address ioBroker object paths instead of HASS entity_ids. */
 export const OBJECT_PATH_PREFIX = 'entities.';
 
+/** Patterns starting with this prefix address the service objects (`services.<domain>.<service>`). */
+export const SERVICES_PATH_PREFIX = 'services.';
+
+const PATH_PREFIXES = [OBJECT_PATH_PREFIX, SERVICES_PATH_PREFIX];
+
 export interface ExcludeFilter {
     /** Matched against the HASS entity_id, e.g. `sensor.iob_*` */
     entityPatterns: RegExp[];
@@ -41,7 +46,7 @@ export function buildExcludeRegexps(patterns: string[]): RegExp[] {
 
 /**
  * Splits the configured glob patterns into entity_id patterns and object path patterns.
- * Only patterns starting with `entities.` (optionally with the instance prefix, e.g.
+ * Only patterns starting with `entities.` or `services.` (optionally with the instance prefix, e.g.
  * `hass.0.entities.`) are matched against object paths. This way entity_id patterns
  * like `*battery*` keep excluding entities only and never drop attributes of other entities.
  */
@@ -49,10 +54,10 @@ export function buildExcludeFilter(patterns: string[], namespace?: string): Excl
     const entityPatterns: string[] = [];
     const objectPatterns: string[] = [];
     for (let pattern of patterns || []) {
-        if (namespace && pattern.startsWith(`${namespace}.${OBJECT_PATH_PREFIX}`)) {
+        if (namespace && PATH_PREFIXES.some(prefix => pattern.startsWith(`${namespace}.${prefix}`))) {
             pattern = pattern.substring(namespace.length + 1);
         }
-        if (pattern.startsWith(OBJECT_PATH_PREFIX)) {
+        if (PATH_PREFIXES.some(prefix => pattern.startsWith(prefix))) {
             objectPatterns.push(pattern);
         } else {
             entityPatterns.push(pattern);
