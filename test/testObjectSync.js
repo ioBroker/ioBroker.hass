@@ -1,10 +1,12 @@
 const { expect } = require('chai');
 const {
     applyHassObject,
-    getBinarySensorRole,
+    getBooleanSensorRole,
     getBooleanStateKind,
     getHassName,
     getLegacyHassName,
+    getNameSuffix,
+    getRenamedParts,
     getUpdatedName,
     toBooleanState,
 } = require('../build/lib/objectSync');
@@ -17,13 +19,20 @@ function channel(name, hassName) {
     return { _id: 'hass.0.entities.light.kitchen', type: 'channel', common: { name }, native };
 }
 
-function state(suffix, name, hassName, extra = {}) {
-    const native = { entity_id: 'light.kitchen', ...extra.native };
+/** A state object like the adapter writes it: `id` is `state`, `state_boolean`, an attribute or a service */
+function state(id, name, hassName, extra = {}) {
+    const native = { entity_id: 'light.kitchen' };
+    if (id === 'state_boolean') {
+        native.attr = 'state';
+    } else if (id !== 'state') {
+        native.attr = id;
+    }
+    Object.assign(native, extra.native);
     if (hassName !== undefined) {
         native.hassName = hassName;
     }
     return {
-        _id: `hass.0.entities.light.kitchen.${suffix}`,
+        _id: `hass.0.entities.light.kitchen.${id}`,
         type: 'state',
         common: { name, type: 'string', role: 'state', read: true, write: false, ...extra.common },
         native,
@@ -73,8 +82,10 @@ describe('objectSync.getBooleanStateKind', () => {
         expect(getBooleanStateKind('light', services)).to.equal('switch');
     });
 
-    it('is a read-only sensor for binary_sensor', () => {
-        expect(getBooleanStateKind('binary_sensor', services)).to.equal('sensor');
+    it('is read-only for domains with on/off states that cannot be switched', () => {
+        for (const domain of ['binary_sensor', 'calendar', 'group', 'schedule', 'update']) {
+            expect(getBooleanStateKind(domain, services), domain).to.equal('sensor');
+        }
     });
 
     it('is not created for other domains', () => {
@@ -86,16 +97,62 @@ describe('objectSync.getBooleanStateKind', () => {
     });
 });
 
-describe('objectSync.getBinarySensorRole', () => {
+describe('objectSync.getBooleanSensorRole', () => {
     it('maps the device class', () => {
-        expect(getBinarySensorRole('door')).to.equal('sensor.door');
-        expect(getBinarySensorRole('window')).to.equal('sensor.window');
-        expect(getBinarySensorRole('motion')).to.equal('sensor.motion');
+        expect(getBooleanSensorRole('door')).to.equal('sensor.door');
+        expect(getBooleanSensorRole('window')).to.equal('sensor.window');
+        expect(getBooleanSensorRole('motion')).to.equal('sensor.motion');
     });
 
     it('uses indicator for unknown or missing device classes', () => {
-        expect(getBinarySensorRole('connectivity')).to.equal('indicator');
-        expect(getBinarySensorRole(undefined)).to.equal('indicator');
+        expect(getBooleanSensorRole('connectivity')).to.equal('indicator');
+        expect(getBooleanSensorRole(undefined)).to.equal('indicator');
+    });
+});
+
+describe('objectSync.getNameSuffix', () => {
+    it('returns the part appended to the name of the entity', () => {
+        expect(getNameSuffix(channel('Kitchen', 'Kitchen'))).to.equal('');
+        expect(getNameSuffix(state('state', 'Kitchen STATE', 'Kitchen'))).to.equal(' STATE');
+        expect(
+            getNameSuffix(state('state_boolean', 'Kitchen STATE_BOOLEAN', 'Kitchen', { native: { attr: 'state' } })),
+        ).to.equal(' STATE_BOOLEAN');
+        expect(
+            getNameSuffix(state('color_mode', 'Kitchen color mode', 'Kitchen', { native: { attr: 'color_mode' } })),
+        ).to.equal(' color mode');
+    });
+});
+
+describe('objectSync.getRenamedParts', () => {
+    it('renames an object that has the name given by the adapter', () => {
+        expect(getRenamedParts(channel('Kitchen', 'Kitchen'), 'Cooking')).to.deep.equal({
+            common: { name: 'Cooking' },
+            native: { hassName: 'Cooking' },
+        });
+        expect(
+            getRenamedParts(
+                state('color_mode', 'Kitchen color mode', 'Kitchen', { native: { attr: 'color_mode' } }),
+                'Cooking',
+            ),
+        ).to.deep.equal({ common: { name: 'Cooking color mode' }, native: { hassName: 'Cooking' } });
+    });
+
+    it('keeps a name changed in ioBroker, but stores the new name of the entity', () => {
+        expect(getRenamedParts(state('state', 'My lamp', 'Kitchen'), 'Cooking')).to.deep.equal({
+            native: { hassName: 'Cooking' },
+        });
+        // Starts like the name given by the adapter, but the part after it is not the one of the object
+        expect(getRenamedParts(state('state', 'Kitchen lamp', 'Kitchen'), 'Cooking')).to.deep.equal({
+            native: { hassName: 'Cooking' },
+        });
+    });
+
+    it('changes nothing if the name is known or the object is of an older version', () => {
+        expect(getRenamedParts(channel('Kitchen', 'Kitchen'), 'Kitchen')).to.equal(null);
+        expect(getRenamedParts(channel('Kitchen'), 'Cooking')).to.equal(null);
+        expect(
+            getRenamedParts(state('turn_on', 'light.kitchen', undefined, { native: { attr: 'turn_on' } }), 'Cooking'),
+        ).to.equal(null);
     });
 });
 

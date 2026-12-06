@@ -3,14 +3,23 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getHassName = getHassName;
 exports.toBooleanState = toBooleanState;
 exports.getBooleanStateKind = getBooleanStateKind;
-exports.getBinarySensorRole = getBinarySensorRole;
+exports.getBooleanSensorRole = getBooleanSensorRole;
+exports.getNameSuffix = getNameSuffix;
+exports.getRenamedParts = getRenamedParts;
 exports.getLegacyHassName = getLegacyHassName;
 exports.getUpdatedName = getUpdatedName;
 exports.applyHassObject = applyHassObject;
 /** Suffix of the name of the `state` object: `<name of the entity> STATE` */
 const STATE_NAME_SUFFIX = ' STATE';
-/** Roles of the read-only `state_boolean` object of a binary_sensor, by its `device_class` */
-const BINARY_SENSOR_ROLES = {
+/** Suffix of the name of the `state_boolean` object */
+const STATE_BOOLEAN_NAME_SUFFIX = ' STATE_BOOLEAN';
+/**
+ * Domains whose state is on/off, but which cannot be switched with turn_on/turn_off:
+ * they get a read-only `state_boolean` object
+ */
+const READ_ONLY_ON_OFF_DOMAINS = ['binary_sensor', 'calendar', 'group', 'schedule', 'update'];
+/** Roles of the read-only `state_boolean` object, by the `device_class` of the entity */
+const SENSOR_ROLES = {
     door: 'sensor.door',
     garage_door: 'sensor.door',
     window: 'sensor.window',
@@ -37,7 +46,7 @@ function toBooleanState(state) {
 /**
  * Says whether an entity of the domain gets a `state_boolean` object and how it can be used:
  * - `switch`: the domain has the services `turn_on` and `turn_off`, so the object switches the entity
- * - `sensor`: a binary_sensor, whose state is on/off, but cannot be switched
+ * - `sensor`: the state is on/off, but cannot be switched (e.g. binary_sensor, update)
  * - `null`: no `state_boolean` object, the state of the entity is not on/off
  */
 function getBooleanStateKind(domain, services) {
@@ -45,14 +54,48 @@ function getBooleanStateKind(domain, services) {
     if (domainServices?.turn_on && domainServices.turn_off) {
         return 'switch';
     }
-    if (domain === 'binary_sensor') {
+    if (READ_ONLY_ON_OFF_DOMAINS.includes(domain)) {
         return 'sensor';
     }
     return null;
 }
-/** Role of the read-only `state_boolean` object of a binary_sensor */
-function getBinarySensorRole(deviceClass) {
-    return (typeof deviceClass === 'string' && BINARY_SENSOR_ROLES[deviceClass]) || 'indicator';
+/** Role of the read-only `state_boolean` object */
+function getBooleanSensorRole(deviceClass) {
+    return (typeof deviceClass === 'string' && SENSOR_ROLES[deviceClass]) || 'indicator';
+}
+/**
+ * The part that the adapter appends to the name of the entity for the name of an object:
+ * `<name>` for the channel, `<name> STATE`, `<name> STATE_BOOLEAN`, `<name> <attribute>`.
+ * Only for objects with native.hassName (services are named by their entity_id).
+ */
+function getNameSuffix(obj) {
+    if (obj.type === 'channel') {
+        return '';
+    }
+    if (obj._id.endsWith('.state_boolean')) {
+        return STATE_BOOLEAN_NAME_SUFFIX;
+    }
+    if (typeof obj.native?.attr === 'string') {
+        return ` ${obj.native.attr.replace(/_/g, ' ')}`;
+    }
+    return STATE_NAME_SUFFIX;
+}
+/**
+ * Applies a new name of the entity in Home Assistant to an existing object of the entity, without
+ * a synchronization: stores it in native.hassName and renames the object if it still has the name
+ * that the adapter gave it. Returns the changed parts of the object, or null if nothing changed
+ * (the object was not written by this version, or it knows the name already).
+ */
+function getRenamedParts(obj, hassName) {
+    const oldHassName = obj.native?.hassName;
+    if (typeof oldHassName !== 'string' || oldHassName === hassName) {
+        return null;
+    }
+    const suffix = getNameSuffix(obj);
+    if (obj.common?.name === oldHassName + suffix) {
+        return { common: { name: hassName + suffix }, native: { hassName } };
+    }
+    return { native: { hassName } };
 }
 /**
  * The name of the entity that an older adapter version used for the objects of the entity, derived
@@ -79,15 +122,14 @@ function getUpdatedName(newObj, oldObj, legacyHassName) {
     const hassName = newObj.native?.hassName;
     const newName = newObj.common.name;
     const oldName = oldObj.common?.name;
+    // The part that the adapter appends to the name of the entity, e.g. " STATE" or " battery level"
+    const suffix = getNameSuffix(newObj);
     if (typeof hassName !== 'string' ||
-        typeof newName !== 'string' ||
         typeof oldName !== 'string' ||
         oldName === newName ||
-        !newName.startsWith(hassName)) {
+        newName !== hassName + suffix) {
         return undefined;
     }
-    // The part that the adapter appends to the name of the entity, e.g. " STATE" or " battery level"
-    const suffix = newName.substring(hassName.length);
     const oldHassName = oldObj.native?.hassName;
     let givenByAdapter;
     if (typeof oldHassName === 'string') {

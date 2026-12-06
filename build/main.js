@@ -544,16 +544,14 @@ class HassAdapter extends adapter_core_1.Adapter {
                     }
                     states.push({ id: obj._id, lc, ts, val, ack: true });
                 }
-                // Boolean state for entities that are on/off: switchable if the domain has turn_on/turn_off
+                // Boolean state for entities that are on/off: switchable if the domain has turn_on/turn_off.
+                // Other entities get none, an existing one of an older version is deleted as stale.
                 const booleanKind = (0, objectSync_1.getBooleanStateKind)(serviceType, services);
                 const boolStateId = `${channelId}.state_boolean`;
-                if (!booleanKind) {
-                    // no state_boolean object: an existing one of an older version is deleted as stale
-                }
-                else if (this.isObjectIdExcluded(boolStateId)) {
+                if (booleanKind && this.isObjectIdExcluded(boolStateId)) {
                     excludedObjectCount++;
                 }
-                else {
+                else if (booleanKind) {
                     expectedObjects.add(boolStateId);
                     const booleanObj = {
                         _id: boolStateId,
@@ -565,7 +563,7 @@ class HassAdapter extends adapter_core_1.Adapter {
                             write: booleanKind === 'switch',
                             role: booleanKind === 'switch'
                                 ? 'switch'
-                                : (0, objectSync_1.getBinarySensorRole)(entity.attributes?.device_class),
+                                : (0, objectSync_1.getBooleanSensorRole)(entity.attributes?.device_class),
                         },
                         native: {
                             object_id: entity.object_id,
@@ -842,6 +840,42 @@ class HassAdapter extends adapter_core_1.Adapter {
             }
         }
     }
+    /**
+     * Renames the objects of an entity that was renamed in HASS, keeping names changed in ioBroker.
+     * Only the objects of this entity are changed (no synchronization): the name of some entities
+     * changes with every state change (e.g. templates in the name).
+     */
+    async renameEntityObjects(channelObjectId, hassName) {
+        this.log.debug(`${channelObjectId} was renamed in HASS to "${hassName}"`);
+        const ids = Object.keys(this.hassObjects).filter(id => id === channelObjectId || id.startsWith(`${channelObjectId}.`));
+        for (const id of ids) {
+            if (this.stopped) {
+                return;
+            }
+            try {
+                // Read it again: it may have been changed in ioBroker since the synchronization
+                const obj = await this.getForeignObjectAsync(id);
+                if (!obj) {
+                    delete this.hassObjects[id];
+                    continue;
+                }
+                const parts = (0, objectSync_1.getRenamedParts)(obj, hassName);
+                if (parts) {
+                    await this.extendForeignObjectAsync(id, parts);
+                    if (parts.common) {
+                        obj.common.name = parts.common.name;
+                    }
+                    obj.native.hassName = hassName;
+                }
+                this.hassObjects[id] = obj;
+            }
+            catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Cannot rename ${id}: ${err}`);
+                }
+            }
+        }
+    }
     async onHassStateChanged(entity) {
         if (this.isEntityExcluded(entity.entity_id)) {
             this.log.debug(`Entity filter: ignored state_changed for ${entity.entity_id}`);
@@ -852,12 +886,10 @@ class HassAdapter extends adapter_core_1.Adapter {
         const ts = entity.last_updated ? new Date(entity.last_updated).getTime() : undefined;
         const name = (0, objectSync_1.getHassName)(entity);
         const channelObjectId = `${this.namespace}.entities.${entity.entity_id}`;
-        // Renamed in HASS: the synchronization renames the objects (keeping names changed in ioBroker).
-        // Channels without native.hassName were written by an older version and get it with the next sync.
+        // Channels without native.hassName were written by an older version and get it with the next sync
         const knownName = this.hassObjects[channelObjectId]?.native?.hassName;
         if (typeof knownName === 'string' && knownName !== name) {
-            this.log.debug(`${entity.entity_id} was renamed in HASS to "${name}". Triggering synchronization.`);
-            this.debouncedSync();
+            await this.renameEntityObjects(channelObjectId, name);
         }
         if (entity.state !== undefined) {
             const stateObjectId = `${this.namespace}.${id}state`;
