@@ -202,6 +202,7 @@ with object path patterns (see above).
 -->
 
 ## Changelog
+
 ### 2.4.0 (2026-12-06)
 
 - (@GermanBluefox) Objects are renamed when their entity is renamed in Home Assistant. Names changed in ioBroker are kept (#179)
