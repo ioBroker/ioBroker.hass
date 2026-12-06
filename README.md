@@ -93,6 +93,14 @@ For some services like set_speed it is required to call with a JSON object like 
 }
 ```
 
+### Switch on/off with `state_boolean`
+The object `state` shows the state as reported by Home Assistant and is read-only. Entities of a domain with the services `turn_on` and `turn_off` (e.g. `light`, `switch`, `fan`, `input_boolean`) additionally get the object `state_boolean`: writing `true` or `false` calls `turn_on` or `turn_off`. Entities whose state is on/off, but which cannot be switched (`binary_sensor`, `update`, `calendar`, `schedule`, `group`), get a read-only `state_boolean`. Other entities (e.g. `sensor`, `cover`) have no `state_boolean`.
+
+The value of `state_boolean` is `true` if the entity is `on`, `null` if its state is `unavailable` or `unknown`, and `false` otherwise.
+
+### Names
+The objects get their names from the name of the entity in Home Assistant (`friendly_name`). If an entity is renamed in Home Assistant, its objects are renamed as well, except for names that were changed in ioBroker.
+
 ## Configuration
 There is a good article about the connection. 
 
@@ -174,9 +182,11 @@ with object path patterns (see above).
 -->
 
 ## Changelog
-<!--
-	### **WORK IN PROGRESS**
--->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Objects are renamed when their entity is renamed in Home Assistant. Names changed in ioBroker are kept (#179)
+* (@GermanBluefox) **Breaking change**: `state_boolean` is only created for entities that can be switched with `turn_on`/`turn_off`, and read-only for `binary_sensor`, `update`, `calendar`, `schedule` and `group`. The `state_boolean` objects of other entities (e.g. `sensor`, `cover`) are deleted; objects with custom settings (e.g. history) are kept (#128)
+* (@GermanBluefox) **Breaking change**: `state_boolean` is `null` instead of `false` while the entity is `unavailable` or `unknown` (#128)
+
 ### 2.3.1 (2026-11-30)
 * (@GermanBluefox) The port of Home Assistant (`native.port`) is no longer listed by js-controller 8 as a port used by the instance (`common.declareUsedResources: false`)
 

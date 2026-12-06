@@ -1,6 +1,15 @@
 import { Adapter, type AdapterOptions } from '@iobroker/adapter-core';
 import HASS from './lib/hass';
 import { buildExcludeFilter, isEntityIdExcluded, isObjectPathExcluded, type ExcludeFilter } from './lib/entityFilter';
+import {
+    applyHassObject,
+    getBooleanSensorRole,
+    getBooleanStateKind,
+    getHassName,
+    getLegacyHassName,
+    getRenamedParts,
+    toBooleanState,
+} from './lib/objectSync';
 
 interface HassAdapterConfig {
     host: string;
@@ -448,6 +457,8 @@ class HassAdapter extends Adapter {
         updatedCount: number;
     }> {
         const stats = { newCount: 0, updatedCount: 0 };
+        /** Name of the entity used by an older version, by entity_id (see getLegacyHassName) */
+        const legacyHassNames = new Map<string, string | undefined>();
         if (objects?.length) {
             for (const obj of objects) {
                 if (this.stopped) {
@@ -462,9 +473,30 @@ class HassAdapter extends Adapter {
                         stats.newCount++;
                     } else {
                         this.hassObjects[obj._id] = oldObj as ioBroker.StateObject | ioBroker.ChannelObject;
-                        if (JSON.stringify(obj.native) !== JSON.stringify(oldObj.native)) {
-                            oldObj.native = obj.native;
-                            this.log.debug(`Update "${obj._id}": ${JSON.stringify(obj.common)}`);
+                        let legacyHassName: string | undefined;
+                        const entityId: string | undefined = obj.native?.entity_id;
+                        if (
+                            entityId &&
+                            typeof obj.native.hassName === 'string' &&
+                            typeof oldObj.native?.hassName !== 'string' &&
+                            oldObj.common?.name !== obj.common.name
+                        ) {
+                            // Written by an older version, which did not store the name of the entity. Read it
+                            // once per entity, before the first object of the entity is renamed.
+                            if (!legacyHassNames.has(entityId)) {
+                                legacyHassNames.set(
+                                    entityId,
+                                    getLegacyHassName(
+                                        await this.getForeignObjectAsync(
+                                            `${this.namespace}.entities.${entityId}.state`,
+                                        ),
+                                    ),
+                                );
+                            }
+                            legacyHassName = legacyHassNames.get(entityId);
+                        }
+                        if (applyHassObject(obj, oldObj, legacyHassName)) {
+                            this.log.debug(`Update "${obj._id}": ${JSON.stringify(oldObj.common)}`);
                             await this.setForeignObjectAsync(obj._id, oldObj);
                             stats.updatedCount++;
                         }
@@ -555,8 +587,9 @@ class HassAdapter extends Adapter {
                 continue;
             }
 
-            const name = entity.name || entity.attributes?.friendly_name || entity.entity_id;
+            const name = getHassName(entity);
             const desc = entity.attributes?.attribution || undefined;
+            const serviceType = entity.entity_id.split('.')[0];
 
             const channelId = `${this.namespace}.entities.${entity.entity_id}`;
             expectedObjects.add(channelId);
@@ -570,6 +603,7 @@ class HassAdapter extends Adapter {
                 native: {
                     object_id: entity.object_id,
                     entity_id: entity.entity_id,
+                    hassName: name,
                 },
             };
             if (desc) {
@@ -601,6 +635,7 @@ class HassAdapter extends Adapter {
                             object_id: entity.object_id,
                             domain: entity.domain,
                             entity_id: entity.entity_id,
+                            hassName: name,
                         },
                     };
                     if (entity.attributes?.unit_of_measurement) {
@@ -615,11 +650,13 @@ class HassAdapter extends Adapter {
                     states.push({ id: obj._id, lc, ts, val, ack: true });
                 }
 
-                // Create boolean state for on/off entities
+                // Boolean state for entities that are on/off: switchable if the domain has turn_on/turn_off.
+                // Other entities get none, an existing one of an older version is deleted as stale.
+                const booleanKind = getBooleanStateKind(serviceType, services);
                 const boolStateId = `${channelId}.state_boolean`;
-                if (this.isObjectIdExcluded(boolStateId)) {
+                if (booleanKind && this.isObjectIdExcluded(boolStateId)) {
                     excludedObjectCount++;
-                } else {
+                } else if (booleanKind) {
                     expectedObjects.add(boolStateId);
                     const booleanObj: ioBroker.StateObject = {
                         _id: boolStateId,
@@ -628,8 +665,11 @@ class HassAdapter extends Adapter {
                             name: `${name} STATE_BOOLEAN`,
                             type: 'boolean',
                             read: true,
-                            write: true,
-                            role: 'switch',
+                            write: booleanKind === 'switch',
+                            role:
+                                booleanKind === 'switch'
+                                    ? 'switch'
+                                    : getBooleanSensorRole(entity.attributes?.device_class),
                         },
                         native: {
                             object_id: entity.object_id,
@@ -637,6 +677,7 @@ class HassAdapter extends Adapter {
                             entity_id: entity.entity_id,
                             attr: 'state',
                             type: entity.domain,
+                            hassName: name,
                         },
                     };
                     objs.push(booleanObj);
@@ -644,7 +685,7 @@ class HassAdapter extends Adapter {
                         id: boolStateId,
                         lc: lc || Date.now(),
                         ts: ts || Date.now(),
-                        val: entity.state === 'on',
+                        val: toBooleanState(entity.state),
                         ack: true,
                     });
                 }
@@ -686,6 +727,7 @@ class HassAdapter extends Adapter {
                             domain: entity.domain,
                             entity_id: entity.entity_id,
                             attr,
+                            hassName: name,
                         },
                     };
                     common.name ||= `${name} ${attr.replace(/_/g, ' ')}`;
@@ -704,8 +746,6 @@ class HassAdapter extends Adapter {
                     states.push({ id: obj._id, lc, ts, val, ack: true });
                 }
             }
-
-            const serviceType = entity.entity_id.split('.')[0];
 
             if (services[serviceType] && !skipServices.includes(serviceType)) {
                 const service = services[serviceType];
@@ -945,6 +985,44 @@ class HassAdapter extends Adapter {
         }
     }
 
+    /**
+     * Renames the objects of an entity that was renamed in HASS, keeping names changed in ioBroker.
+     * Only the objects of this entity are changed (no synchronization): the name of some entities
+     * changes with every state change (e.g. templates in the name).
+     */
+    private async renameEntityObjects(channelObjectId: string, hassName: string): Promise<void> {
+        this.log.debug(`${channelObjectId} was renamed in HASS to "${hassName}"`);
+        const ids = Object.keys(this.hassObjects).filter(
+            id => id === channelObjectId || id.startsWith(`${channelObjectId}.`),
+        );
+        for (const id of ids) {
+            if (this.stopped) {
+                return;
+            }
+            try {
+                // Read it again: it may have been changed in ioBroker since the synchronization
+                const obj = await this.getForeignObjectAsync(id);
+                if (!obj) {
+                    delete this.hassObjects[id];
+                    continue;
+                }
+                const parts = getRenamedParts(obj, hassName);
+                if (parts) {
+                    await this.extendForeignObjectAsync(id, parts);
+                    if (parts.common) {
+                        obj.common.name = parts.common.name;
+                    }
+                    obj.native.hassName = hassName;
+                }
+                this.hassObjects[id] = obj as ioBroker.StateObject | ioBroker.ChannelObject;
+            } catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Cannot rename ${id}: ${err}`);
+                }
+            }
+        }
+    }
+
     private async onHassStateChanged(entity: HassEntity): Promise<void> {
         if (this.isEntityExcluded(entity.entity_id)) {
             this.log.debug(`Entity filter: ignored state_changed for ${entity.entity_id}`);
@@ -954,6 +1032,14 @@ class HassAdapter extends Adapter {
         const id = `entities.${entity.entity_id}.`;
         const lc = entity.last_changed ? new Date(entity.last_changed).getTime() : undefined;
         const ts = entity.last_updated ? new Date(entity.last_updated).getTime() : undefined;
+        const name = getHassName(entity);
+        const channelObjectId = `${this.namespace}.entities.${entity.entity_id}`;
+
+        // Channels without native.hassName were written by an older version and get it with the next sync
+        const knownName = this.hassObjects[channelObjectId]?.native?.hassName;
+        if (typeof knownName === 'string' && knownName !== name) {
+            await this.renameEntityObjects(channelObjectId, name);
+        }
 
         if (entity.state !== undefined) {
             const stateObjectId = `${this.namespace}.${id}state`;
@@ -973,7 +1059,7 @@ class HassAdapter extends Adapter {
                 this.log.debug(`Entity filter: ignored state_changed for ${id}state_boolean`);
             } else if (this.hassObjects[booleanObjectId]) {
                 await this.setStateAsync(`${id}state_boolean`, {
-                    val: entity.state === 'on',
+                    val: toBooleanState(entity.state),
                     ack: true,
                     lc: lc || Date.now(),
                     ts: ts || Date.now(),
@@ -985,7 +1071,6 @@ class HassAdapter extends Adapter {
             // Attributes belong to the entity channel. Do not check the `state` object here:
             // it may be excluded by an object path pattern, and every attribute update would
             // then trigger a full resync.
-            const channelObjectId = `${this.namespace}.entities.${entity.entity_id}`;
             for (const attr in entity.attributes) {
                 if (
                     !Object.prototype.hasOwnProperty.call(entity.attributes, attr) ||
@@ -1011,7 +1096,8 @@ class HassAdapter extends Adapter {
                         // Attribute appeared after initial sync — create object dynamically
                         const common: ioBroker.StateCommon = {
                             ...(knownAttributes[attr] as ioBroker.StateCommon | undefined),
-                            name: attr.replace(/_/g, ' '),
+                            // Same name and native as the synchronization gives it, so it is not changed there
+                            name: `${name} ${attr.replace(/_/g, ' ')}`,
                             read: true,
                             write: false,
                             role: 'state',
@@ -1021,7 +1107,7 @@ class HassAdapter extends Adapter {
                             _id: fullAttrId,
                             type: 'state',
                             common,
-                            native: { entity_id: entity.entity_id, attr },
+                            native: { entity_id: entity.entity_id, attr, hassName: name },
                         };
                         this.log.debug(`Creating missing attribute object ${fullAttrId}`);
                         await this.setForeignObjectAsync(fullAttrId, newObj);
