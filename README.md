@@ -103,6 +103,22 @@ The value of `state_boolean` is `true` if the entity is `on`, `null` if its stat
 
 The objects get their names from the name of the entity in Home Assistant (`friendly_name`). If an entity is renamed in Home Assistant, its objects are renamed as well, except for names that were changed in ioBroker.
 
+### Call any service (also of integrations)
+
+The service objects of an entity only cover the services of its own domain, e.g. `vacuum.start` for `vacuum.*` entities. Many integrations register services under their own domain, e.g. `dreame_vacuum.vacuum_clean_segment`. Enable **Create objects for all services** to get an object for every service of Home Assistant under `services.<domain>.<service>`. Its `native` section shows the fields of the service (`fields`) and whether it is called for entities, devices or areas (`target`).
+
+To call a service, write (ack=false) a stringified JSON object with the service data. The key `target` is the target of the call:
+
+```json
+{ "segments": "1", "repeats": "1", "suction_level": "2", "target": { "device_id": "5e8440f65355cab29dcced160630662e" } }
+```
+
+to `hass.0.services.dreame_vacuum.vacuum_clean_segment`. `entity_id`, `device_id` or `area_id` can also be given directly in the data. A value that is no JSON object (e.g. `true`) calls the service without data, or with this value as the field if the service has exactly one field.
+
+Services that return data (e.g. `weather.get_forecasts`, `calendar.get_events`, `todo.get_items`) write the returned data as JSON into the same object (ack=true). For example, write `{"type": "daily", "target": {"entity_id": "weather.home"}}` to `hass.0.services.weather.get_forecasts` to read the daily forecast.
+
+Services that Home Assistant does not report anymore are deleted, and all service objects are deleted when the option is disabled (except objects with custom settings, e.g. history). Single services or domains can be excluded with object path patterns, e.g. `services.notify.*` (see [Entity exclude filter](#entity-exclude-filter)).
+
 ## Configuration
 
 There is a good article about the connection.
@@ -126,11 +142,11 @@ Each non-empty, non-comment line in the **Exclude patterns** field is a glob
 (only `*` is a wildcard and matches any sequence of characters, including `.`).
 Matching is case-sensitive and anchored to the full id. There are two kinds of patterns:
 
-- **Entity patterns** (all patterns not starting with `entities.`) are matched
+- **Entity patterns** (all patterns not starting with `entities.` or `services.`) are matched
   against the full `entity_id` (e.g. `switch.living_room`) only.
-- **Object path patterns** start with `entities.` and are matched against the
+- **Object path patterns** start with `entities.` or `services.` and are matched against the
   ioBroker object id without the instance prefix (e.g.
-  `entities.sensor.living_room_temperature.device_class`). The instance prefix
+  `entities.sensor.living_room_temperature.device_class` or `services.notify.*`). The instance prefix
   may be included (e.g. `hass.0.entities.…`), so ids copied from the object
   browser work as well.
 
@@ -192,6 +208,8 @@ with object path patterns (see above).
 - (@GermanBluefox) Objects are renamed when their entity is renamed in Home Assistant. Names changed in ioBroker are kept (#179)
 - (@GermanBluefox) **Breaking change**: `state_boolean` is only created for entities that can be switched with `turn_on`/`turn_off`, and read-only for `binary_sensor`, `update`, `calendar`, `schedule` and `group`. The `state_boolean` objects of other entities (e.g. `sensor`, `cover`) are deleted; objects with custom settings (e.g. history) are kept (#128)
 - (@GermanBluefox) **Breaking change**: `state_boolean` is `null` instead of `false` while the entity is `unavailable` or `unknown` (#128)
+- (@GermanBluefox) New option "Create objects for all services": an object for every service of Home Assistant under `services.<domain>.<service>`, also for services of integrations (e.g. `dreame_vacuum.vacuum_clean_segment`). Services that return data (e.g. `weather.get_forecasts`) write it into the object (#115)
+- (@GermanBluefox) Errors of service calls are logged with the message of Home Assistant
 
 ### 2.3.1 (2026-11-30)
 

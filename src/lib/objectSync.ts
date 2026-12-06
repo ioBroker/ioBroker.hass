@@ -125,7 +125,7 @@ export function getLegacyHassName(stateObj: ioBroker.Object | null | undefined):
  * @param legacyHassName for an object written by an older version: see getLegacyHassName
  */
 export function getUpdatedName(
-    newObj: ioBroker.ChannelObject | ioBroker.StateObject,
+    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject,
     oldObj: ioBroker.Object,
     legacyHassName?: string,
 ): string | undefined {
@@ -167,7 +167,7 @@ export function getUpdatedName(
  * @param legacyHassName for an object written by an older version: see getLegacyHassName
  */
 export function applyHassObject(
-    newObj: ioBroker.ChannelObject | ioBroker.StateObject,
+    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject,
     oldObj: ioBroker.Object,
     legacyHassName?: string,
 ): boolean {

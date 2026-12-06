@@ -123,7 +123,8 @@ class HASS extends node_events_1.EventEmitter {
                 if (response.type === 'result' && request) {
                     this.log.debug(`got answer for ${request.type} success = ${response.success}, result = ${JSON.stringify(response.result)}`);
                     delete this.requests[response.id];
-                    request.cb?.(!response.success, response.result);
+                    // On failure pass the message of Home Assistant, e.g. "required key not provided"
+                    request.cb?.(response.success ? null : response.error?.message || response.error?.code || true, response.result);
                 }
             }
         });
@@ -200,7 +201,11 @@ class HASS extends node_events_1.EventEmitter {
             this.sendCommand(this.socket, 'get_panels', callback);
         }
     }
-    callService(service, domain, serviceData, target, callback) {
+    /**
+     * Calls a service. With returnResponse, the result contains the data that the service returns
+     * (`response`); only for services that return data (`response` in their description).
+     */
+    callService(service, domain, serviceData, target, callback, returnResponse) {
         if (!this._connected) {
             callback('not connected');
         }
@@ -210,6 +215,8 @@ class HASS extends node_events_1.EventEmitter {
                 service,
                 service_data: serviceData,
                 target,
+                // Older versions of Home Assistant do not know this key
+                ...(returnResponse ? { return_response: true } : {}),
             });
         }
     }

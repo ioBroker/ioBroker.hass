@@ -147,7 +147,11 @@ export default class HASS extends EventEmitter {
                         `got answer for ${request.type} success = ${response.success}, result = ${JSON.stringify(response.result)}`,
                     );
                     delete this.requests[response.id];
-                    request.cb?.(!response.success, response.result);
+                    // On failure pass the message of Home Assistant, e.g. "required key not provided"
+                    request.cb?.(
+                        response.success ? null : response.error?.message || response.error?.code || true,
+                        response.result,
+                    );
                 }
             }
         });
@@ -229,12 +233,17 @@ export default class HASS extends EventEmitter {
         }
     }
 
+    /**
+     * Calls a service. With returnResponse, the result contains the data that the service returns
+     * (`response`); only for services that return data (`response` in their description).
+     */
     callService(
         service: string,
         domain: string,
         serviceData: Record<string, any>,
         target: Record<string, any>,
         callback: (err: boolean | string | null, result?: any) => void,
+        returnResponse?: boolean,
     ): void {
         if (!this._connected) {
             callback('not connected');
@@ -244,6 +253,8 @@ export default class HASS extends EventEmitter {
                 service,
                 service_data: serviceData,
                 target,
+                // Older versions of Home Assistant do not know this key
+                ...(returnResponse ? { return_response: true } : {}),
             });
         }
     }

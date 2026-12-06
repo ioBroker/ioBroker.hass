@@ -92,6 +92,19 @@
             "md": 12,
             "lg": 12,
             "xl": 12
+        },
+        "_divider4": {
+            "type": "divider"
+        },
+        "serviceObjects": {
+            "type": "checkbox",
+            "label": "Create objects for all services",
+            "help": "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         }
     }
 }
