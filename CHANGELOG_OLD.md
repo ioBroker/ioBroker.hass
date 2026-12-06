@@ -1,4 +1,7 @@
 # Older changes
+## 2.1.2 (2026-10-13)
+
+- (@GermanBluefox) Fixed the build: 2.1.1 was not published to npm
 
 ## 2.1.1 (2026-09-14)
 

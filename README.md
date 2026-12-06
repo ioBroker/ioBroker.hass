@@ -202,8 +202,7 @@ with object path patterns (see above).
 -->
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 2.4.0 (2026-12-06)
 
 - (@GermanBluefox) Objects are renamed when their entity is renamed in Home Assistant. Names changed in ioBroker are kept (#179)
 - (@GermanBluefox) **Breaking change**: `state_boolean` is only created for entities that can be switched with `turn_on`/`turn_off`, and read-only for `binary_sensor`, `update`, `calendar`, `schedule` and `group`. The `state_boolean` objects of other entities (e.g. `sensor`, `cover`) are deleted; objects with custom settings (e.g. history) are kept (#128)
@@ -230,10 +229,6 @@ with object path patterns (see above).
 - (@GermanBluefox) State changes received during a resync or after a reconnect are no longer overwritten by the older snapshot
 - (@GermanBluefox) An invalid access token stops the connection attempts instead of retrying every 3 seconds
 - (@GermanBluefox) Requests pending when the connection is lost now fail with "connection lost" instead of never being answered
-
-### 2.1.2 (2026-10-13)
-
-- (@GermanBluefox) Fixed the build: 2.1.1 was not published to npm
 
 Older changes can be found in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
