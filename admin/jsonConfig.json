@@ -105,6 +105,16 @@
             "md": 12,
             "lg": 12,
             "xl": 12
+        },
+        "groupByDevice": {
+            "type": "checkbox",
+            "label": "Group entities by Home Assistant device",
+            "help": "Puts the entities of a device under entities.<device>. Switching changes the object IDs: custom settings (history/influxdb/sql) have to be set again.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         }
     }
 }

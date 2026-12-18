@@ -11,6 +11,13 @@ import {
     toBooleanState,
 } from './lib/objectSync';
 import { buildServiceCall, getObsoleteServiceObjectIds, getServiceObjects, SERVICES_FOLDER } from './lib/services';
+import {
+    buildDeviceMaps,
+    getDeviceKey,
+    getEntityChannelId,
+    getMisplacedEntityObjectIds,
+    type HassDevice,
+} from './lib/devices';
 
 interface HassAdapterConfig {
     host: string;
@@ -23,6 +30,8 @@ interface HassAdapterConfig {
     cleanupExcludedOnStart: boolean;
     /** Create objects for all services of Home Assistant under services.<domain>.<service> */
     serviceObjects: boolean;
+    /** Put the entities of a Home Assistant device under entities.<device_id> */
+    groupByDevice: boolean;
 }
 
 interface HassEntity {
@@ -35,6 +44,9 @@ interface HassEntity {
     state: ioBroker.StateValue;
     domain: string;
 }
+
+/** An object that the adapter creates for Home Assistant */
+type HassObject = ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject | ioBroker.DeviceObject;
 
 interface HassServices {
     [domain: string]: {
@@ -207,10 +219,13 @@ class HassAdapter extends Adapter {
 
     private hassConnected: boolean = false;
     private hass: HASS | null = null;
-    private readonly hassObjects: Record<
-        string,
-        ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject
-    > = {};
+    private readonly hassObjects: Record<string, HassObject> = {};
+    /** device_id by entity_id (only with the option groupByDevice), updated with every synchronization */
+    private entityDevices = new Map<string, string>();
+    /** Devices of Home Assistant by device_id (only with the option groupByDevice) */
+    private devices = new Map<string, HassDevice>();
+    /** True once the objects of the other structure (option groupByDevice switched) were deleted */
+    private structureChecked: boolean = false;
     private delayTimeout: ReturnType<typeof setTimeout> | null = null;
     private syncDebounceTimeout: ReturnType<typeof setTimeout> | null = null;
     private stopped: boolean = false;
@@ -247,6 +262,48 @@ class HassAdapter extends Adapter {
         }
     }
 
+    /** The ID of the channel of an entity, below its device if the option groupByDevice is on */
+    private getEntityChannelId(entityId: string): string {
+        return getEntityChannelId(
+            this.namespace,
+            entityId,
+            this.config.groupByDevice ? this.entityDevices.get(entityId) : undefined,
+            this.FORBIDDEN_CHARS,
+        );
+    }
+
+    private readRegistry(read: 'getEntityRegistry' | 'getDeviceRegistry'): Promise<unknown> {
+        return new Promise((resolve, reject) =>
+            this.hass![read]((err, result) => (err ? reject(new Error(String(err))) : resolve(result))),
+        );
+    }
+
+    /**
+     * Reads the entity and device registry of Home Assistant if the option groupByDevice is on.
+     * Returns false if they cannot be read: the synchronization must then be aborted, otherwise
+     * the objects of the grouped entities would be moved or deleted.
+     */
+    private async loadDeviceRegistries(): Promise<boolean> {
+        if (!this.config.groupByDevice) {
+            return true;
+        }
+        try {
+            const entityRegistry = await this.readRegistry('getEntityRegistry');
+            const deviceRegistry = await this.readRegistry('getDeviceRegistry');
+            const maps = buildDeviceMaps(entityRegistry, deviceRegistry);
+            this.entityDevices = maps.entityDevices;
+            this.devices = maps.devices;
+            return true;
+        } catch (err) {
+            if (!this.stopped) {
+                this.log.warn(
+                    `Cannot read the entity or device registry of Home Assistant (check the rights of the token): ${(err as Error).message}. Synchronization skipped.`,
+                );
+            }
+            return false;
+        }
+    }
+
     private debouncedSync(callback?: () => void): void {
         if (this.syncDebounceTimeout) {
             clearTimeout(this.syncDebounceTimeout);
@@ -270,6 +327,10 @@ class HassAdapter extends Adapter {
                         if (err) {
                             this.log.error(`Cannot read services during resync: ${err}`);
                         }
+                        await this.endSync();
+                        return;
+                    }
+                    if (!(await this.loadDeviceRegistries()) || this.stopped) {
                         await this.endSync();
                         return;
                     }
@@ -464,7 +525,7 @@ class HassAdapter extends Adapter {
     }
 
     private async syncObjects(
-        objects: (ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject)[],
+        objects: HassObject[],
     ): Promise<{
         newCount: number;
         updatedCount: number;
@@ -485,7 +546,7 @@ class HassAdapter extends Adapter {
                         await this.setForeignObjectAsync(obj._id, obj);
                         stats.newCount++;
                     } else {
-                        this.hassObjects[obj._id] = oldObj as ioBroker.StateObject | ioBroker.ChannelObject;
+                        this.hassObjects[obj._id] = oldObj as HassObject;
                         let legacyHassName: string | undefined;
                         const entityId: string | undefined = obj.native?.entity_id;
                         if (
@@ -500,9 +561,7 @@ class HassAdapter extends Adapter {
                                 legacyHassNames.set(
                                     entityId,
                                     getLegacyHassName(
-                                        await this.getForeignObjectAsync(
-                                            `${this.namespace}.entities.${entityId}.state`,
-                                        ),
+                                        await this.getForeignObjectAsync(`${this.getEntityChannelId(entityId)}.state`),
                                     ),
                                 );
                             }
@@ -661,6 +720,58 @@ class HassAdapter extends Adapter {
         return deletedCount;
     }
 
+    /**
+     * Deletes once after the start the objects under entities.* that are in the other structure,
+     * e.g. after the option groupByDevice was switched. The objects are recognized by native.entity_id,
+     * so this is not limited by the sanity guard of deleteStaleObjects.
+     */
+    private async deleteObjectsOfOtherStructure(): Promise<number> {
+        if (this.structureChecked || this.stopped) {
+            return 0;
+        }
+        let existing: Record<string, ioBroker.Object>;
+        try {
+            existing = await this.getAdapterObjectsAsync();
+        } catch (err) {
+            if (!this.stopped) {
+                this.log.warn(`Cannot read the objects of the instance: ${err}`);
+            }
+            return 0;
+        }
+        const { ids, keptEntityIds } = getMisplacedEntityObjectIds(
+            this.namespace,
+            existing,
+            entityId => this.getEntityChannelId(entityId),
+            new Set<string>(this.config.groupByDevice ? this.entityDevices.values() : []),
+            obj => hasCustomConfig(obj),
+        );
+        for (const entityId of keptEntityIds) {
+            this.log.info(
+                `Keeping the objects of "${entityId}" in the old structure: they hold custom adapter configuration (history/influxdb/sql). Delete them manually after moving the settings.`,
+            );
+        }
+        let deletedCount = 0;
+        for (const id of ids) {
+            if (this.stopped) {
+                return deletedCount;
+            }
+            try {
+                await this.delForeignObjectAsync(id);
+                delete this.hassObjects[id];
+                deletedCount++;
+            } catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Error deleting object ${id}: ${err}`);
+                }
+            }
+        }
+        if (deletedCount) {
+            this.log.info(`Deleted ${deletedCount} object(s) of the previous structure under entities.`);
+        }
+        this.structureChecked = true;
+        return deletedCount;
+    }
+
     private async deleteStaleObjects(expectedObjects: Set<string>): Promise<number> {
         const objectsToDelete: string[] = [];
         let knownCount = 0;
@@ -715,7 +826,7 @@ class HassAdapter extends Adapter {
     }
 
     private async parseStates(entities: HassEntity[], services: HassServices): Promise<void> {
-        const objs: (ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject)[] = [];
+        const objs: HassObject[] = [];
         const states: { id: string; lc?: number; ts?: number; val: ioBroker.StateValue; ack: boolean }[] = [];
         const expectedObjects = new Set<string>();
         let excludedCount = 0;
@@ -742,8 +853,35 @@ class HassAdapter extends Adapter {
             const desc = entity.attributes?.attribution || undefined;
             const serviceType = entity.entity_id.split('.')[0];
 
-            const channelId = `${this.namespace}.entities.${entity.entity_id}`;
+            const channelId = this.getEntityChannelId(entity.entity_id);
             expectedObjects.add(channelId);
+
+            const deviceId = this.config.groupByDevice ? this.entityDevices.get(entity.entity_id) : undefined;
+            if (deviceId) {
+                const deviceObjectId = `${this.namespace}.entities.${getDeviceKey(deviceId, this.FORBIDDEN_CHARS)}`;
+                if (!expectedObjects.has(deviceObjectId)) {
+                    expectedObjects.add(deviceObjectId);
+                    const device = this.devices.get(deviceId) || { name: deviceId };
+                    const deviceObj: ioBroker.DeviceObject = {
+                        _id: deviceObjectId,
+                        type: 'device',
+                        common: {
+                            name: device.name,
+                        },
+                        native: {
+                            device_id: deviceId,
+                            hassName: device.name,
+                        },
+                    };
+                    if (device.manufacturer) {
+                        deviceObj.native.manufacturer = device.manufacturer;
+                    }
+                    if (device.model) {
+                        deviceObj.native.model = device.model;
+                    }
+                    objs.push(deviceObj);
+                }
+            }
 
             const channel: ioBroker.ChannelObject = {
                 _id: channelId,
@@ -951,6 +1089,7 @@ class HassAdapter extends Adapter {
         objs.push(...serviceObjects);
 
         const deletedCount =
+            (await this.deleteObjectsOfOtherStructure()) +
             (await this.deleteStaleObjects(expectedObjects)) +
             (await this.deleteObsoleteBooleanStates(noBooleanStateIds)) +
             (await this.deleteObsoleteServiceObjects(
@@ -1039,7 +1178,10 @@ class HassAdapter extends Adapter {
             if (parts.length < 2) {
                 continue;
             }
-            const entityId = `${parts[0]}.${parts[1]}`;
+            // Objects grouped by device (entities.<device>.<domain>_<object_id>) are found by native.entity_id
+            const nativeEntityId = allObjects[id]?.native?.entity_id;
+            const entityId =
+                typeof nativeEntityId === 'string' && nativeEntityId ? nativeEntityId : `${parts[0]}.${parts[1]}`;
             if (this.isEntityExcluded(entityId)) {
                 const ids = matchedByEntity.get(entityId);
                 if (ids) {
@@ -1200,11 +1342,11 @@ class HassAdapter extends Adapter {
             return;
         }
 
-        const id = `entities.${entity.entity_id}.`;
+        const channelObjectId = this.getEntityChannelId(entity.entity_id);
+        const id = `${channelObjectId.substring(this.namespace.length + 1)}.`;
         const lc = entity.last_changed ? new Date(entity.last_changed).getTime() : undefined;
         const ts = entity.last_updated ? new Date(entity.last_updated).getTime() : undefined;
         const name = getHassName(entity);
-        const channelObjectId = `${this.namespace}.entities.${entity.entity_id}`;
 
         // Channels without native.hassName were written by an older version and get it with the next sync
         const knownName = this.hassObjects[channelObjectId]?.native?.hassName;
@@ -1351,6 +1493,15 @@ class HassAdapter extends Adapter {
             }
         });
 
+        this.hass.on('registry_updated', (eventType: string) => {
+            // Entities moved to another device, devices renamed, ...
+            if (this.stopped || !this.config.groupByDevice || !this.initialSyncCompleted) {
+                return;
+            }
+            this.log.debug(`HASS-Message: ${eventType}. Triggering synchronization.`);
+            this.debouncedSync();
+        });
+
         this.hass.on('connected', () => {
             if (!this.hassConnected) {
                 this.log.debug('Connected');
@@ -1393,6 +1544,10 @@ class HassAdapter extends Adapter {
                                         if (err) {
                                             this.log.error(`Cannot read services: ${err}`);
                                         }
+                                        await this.endSync();
+                                        return;
+                                    }
+                                    if (!(await this.loadDeviceRegistries()) || this.stopped) {
                                         await this.endSync();
                                         return;
                                     }
