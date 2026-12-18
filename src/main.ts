@@ -524,9 +524,7 @@ class HassAdapter extends Adapter {
         }
     }
 
-    private async syncObjects(
-        objects: HassObject[],
-    ): Promise<{
+    private async syncObjects(objects: HassObject[]): Promise<{
         newCount: number;
         updatedCount: number;
     }> {
