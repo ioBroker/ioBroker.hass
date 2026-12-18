@@ -65,11 +65,11 @@ export function getBooleanSensorRole(deviceClass: unknown): string {
 
 /**
  * The part that the adapter appends to the name of the entity for the name of an object:
- * `<name>` for the channel, `<name> STATE`, `<name> STATE_BOOLEAN`, `<name> <attribute>`.
+ * `<name>` for the channel (and the device), `<name> STATE`, `<name> STATE_BOOLEAN`, `<name> <attribute>`.
  * Only for objects with native.hassName (services are named by their entity_id).
  */
 export function getNameSuffix(obj: ioBroker.Object): string {
-    if (obj.type === 'channel') {
+    if (obj.type === 'channel' || obj.type === 'device') {
         return '';
     }
     if (obj._id.endsWith('.state_boolean')) {
@@ -125,7 +125,7 @@ export function getLegacyHassName(stateObj: ioBroker.Object | null | undefined):
  * @param legacyHassName for an object written by an older version: see getLegacyHassName
  */
 export function getUpdatedName(
-    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject,
+    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject | ioBroker.DeviceObject,
     oldObj: ioBroker.Object,
     legacyHassName?: string,
 ): string | undefined {
@@ -167,7 +167,7 @@ export function getUpdatedName(
  * @param legacyHassName for an object written by an older version: see getLegacyHassName
  */
 export function applyHassObject(
-    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject,
+    newObj: ioBroker.ChannelObject | ioBroker.StateObject | ioBroker.FolderObject | ioBroker.DeviceObject,
     oldObj: ioBroker.Object,
     legacyHassName?: string,
 ): boolean {

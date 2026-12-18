@@ -109,6 +109,11 @@ export default class HASS extends EventEmitter {
                     }
                 } else if (response.event?.event_type === 'state_changed') {
                     this.emit('state_changed', response.event.data.new_state);
+                } else if (
+                    response.event?.event_type === 'device_registry_updated' ||
+                    response.event?.event_type === 'entity_registry_updated'
+                ) {
+                    this.emit('registry_updated', response.event.event_type);
                 }
             } else if (response.type === 'auth_required') {
                 const password = this.options.password || process.env.SUPERVISOR_TOKEN;
@@ -225,6 +230,24 @@ export default class HASS extends EventEmitter {
         }
     }
 
+    /** Reads the entity registry (entity_id, device_id, ... of every registered entity) */
+    getEntityRegistry(callback: (err: boolean | string | null, result?: any) => void): void {
+        if (!this._connected) {
+            callback('not connected');
+        } else {
+            this.sendCommand(this.socket, 'config/entity_registry/list', callback);
+        }
+    }
+
+    /** Reads the device registry (id, name, name_by_user, manufacturer, model, ... of every device) */
+    getDeviceRegistry(callback: (err: boolean | string | null, result?: any) => void): void {
+        if (!this._connected) {
+            callback('not connected');
+        } else {
+            this.sendCommand(this.socket, 'config/device_registry/list', callback);
+        }
+    }
+
     getPanels(callback: (err: boolean | string | null, result?: any) => void): void {
         if (!this._connected) {
             callback('not connected');
@@ -283,6 +306,7 @@ export default class HASS extends EventEmitter {
         }
         this.closed = true;
         this.removeAllListeners('state_changed');
+        this.removeAllListeners('registry_updated');
         if (this.socket) {
             this.socket.close();
         }

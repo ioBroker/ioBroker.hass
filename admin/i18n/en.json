@@ -14,5 +14,7 @@
     "Ignore certificate errors": "Ignore certificate errors",
     "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.": "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.",
     "Create objects for all services": "Create objects for all services",
-    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it."
+    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.",
+    "Group entities by Home Assistant device": "Group entities by Home Assistant device",
+    "Puts the entities of a device under entities.<device>. Switching changes the object IDs: custom settings (history/influxdb/sql) have to be set again.": "Puts the entities of a device under entities.<device>. Switching changes the object IDs: custom settings (history/influxdb/sql) have to be set again."
 }
