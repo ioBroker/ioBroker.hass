@@ -8,6 +8,7 @@ const hass_1 = __importDefault(require("./lib/hass"));
 const entityFilter_1 = require("./lib/entityFilter");
 const objectSync_1 = require("./lib/objectSync");
 const services_1 = require("./lib/services");
+const devices_1 = require("./lib/devices");
 const knownAttributes = {
     azimuth: { write: false, read: true, unit: '°' },
     elevation: { write: false, read: true, unit: '°' },
@@ -161,6 +162,12 @@ class HassAdapter extends adapter_core_1.Adapter {
     hassConnected = false;
     hass = null;
     hassObjects = {};
+    /** device_id by entity_id (only with the option groupByDevice), updated with every synchronization */
+    entityDevices = new Map();
+    /** Devices of Home Assistant by device_id (only with the option groupByDevice) */
+    devices = new Map();
+    /** True once the objects of the other structure (option groupByDevice switched) were deleted */
+    structureChecked = false;
     delayTimeout = null;
     syncDebounceTimeout = null;
     stopped = false;
@@ -193,6 +200,37 @@ class HassAdapter extends adapter_core_1.Adapter {
             await this.replayPendingStateChanges();
         }
     }
+    /** The ID of the channel of an entity, below its device if the option groupByDevice is on */
+    getEntityChannelId(entityId) {
+        return (0, devices_1.getEntityChannelId)(this.namespace, entityId, this.config.groupByDevice ? this.entityDevices.get(entityId) : undefined, this.FORBIDDEN_CHARS);
+    }
+    readRegistry(read) {
+        return new Promise((resolve, reject) => this.hass[read]((err, result) => (err ? reject(new Error(String(err))) : resolve(result))));
+    }
+    /**
+     * Reads the entity and device registry of Home Assistant if the option groupByDevice is on.
+     * Returns false if they cannot be read: the synchronization must then be aborted, otherwise
+     * the objects of the grouped entities would be moved or deleted.
+     */
+    async loadDeviceRegistries() {
+        if (!this.config.groupByDevice) {
+            return true;
+        }
+        try {
+            const entityRegistry = await this.readRegistry('getEntityRegistry');
+            const deviceRegistry = await this.readRegistry('getDeviceRegistry');
+            const maps = (0, devices_1.buildDeviceMaps)(entityRegistry, deviceRegistry);
+            this.entityDevices = maps.entityDevices;
+            this.devices = maps.devices;
+            return true;
+        }
+        catch (err) {
+            if (!this.stopped) {
+                this.log.warn(`Cannot read the entity or device registry of Home Assistant (check the rights of the token): ${err.message}. Synchronization skipped.`);
+            }
+            return false;
+        }
+    }
     debouncedSync(callback) {
         if (this.syncDebounceTimeout) {
             clearTimeout(this.syncDebounceTimeout);
@@ -216,6 +254,10 @@ class HassAdapter extends adapter_core_1.Adapter {
                         if (err) {
                             this.log.error(`Cannot read services during resync: ${err}`);
                         }
+                        await this.endSync();
+                        return;
+                    }
+                    if (!(await this.loadDeviceRegistries()) || this.stopped) {
                         await this.endSync();
                         return;
                     }
@@ -406,7 +448,7 @@ class HassAdapter extends adapter_core_1.Adapter {
                             // Written by an older version, which did not store the name of the entity. Read it
                             // once per entity, before the first object of the entity is renamed.
                             if (!legacyHassNames.has(entityId)) {
-                                legacyHassNames.set(entityId, (0, objectSync_1.getLegacyHassName)(await this.getForeignObjectAsync(`${this.namespace}.entities.${entityId}.state`)));
+                                legacyHassNames.set(entityId, (0, objectSync_1.getLegacyHassName)(await this.getForeignObjectAsync(`${this.getEntityChannelId(entityId)}.state`)));
                             }
                             legacyHassName = legacyHassNames.get(entityId);
                         }
@@ -545,6 +587,51 @@ class HassAdapter extends adapter_core_1.Adapter {
         }
         return deletedCount;
     }
+    /**
+     * Deletes once after the start the objects under entities.* that are in the other structure,
+     * e.g. after the option groupByDevice was switched. The objects are recognized by native.entity_id,
+     * so this is not limited by the sanity guard of deleteStaleObjects.
+     */
+    async deleteObjectsOfOtherStructure() {
+        if (this.structureChecked || this.stopped) {
+            return 0;
+        }
+        let existing;
+        try {
+            existing = await this.getAdapterObjectsAsync();
+        }
+        catch (err) {
+            if (!this.stopped) {
+                this.log.warn(`Cannot read the objects of the instance: ${err}`);
+            }
+            return 0;
+        }
+        const { ids, keptEntityIds } = (0, devices_1.getMisplacedEntityObjectIds)(this.namespace, existing, entityId => this.getEntityChannelId(entityId), new Set(this.config.groupByDevice ? this.entityDevices.values() : []), obj => hasCustomConfig(obj));
+        for (const entityId of keptEntityIds) {
+            this.log.info(`Keeping the objects of "${entityId}" in the old structure: they hold custom adapter configuration (history/influxdb/sql). Delete them manually after moving the settings.`);
+        }
+        let deletedCount = 0;
+        for (const id of ids) {
+            if (this.stopped) {
+                return deletedCount;
+            }
+            try {
+                await this.delForeignObjectAsync(id);
+                delete this.hassObjects[id];
+                deletedCount++;
+            }
+            catch (err) {
+                if (!this.stopped) {
+                    this.log.error(`Error deleting object ${id}: ${err}`);
+                }
+            }
+        }
+        if (deletedCount) {
+            this.log.info(`Deleted ${deletedCount} object(s) of the previous structure under entities.`);
+        }
+        this.structureChecked = true;
+        return deletedCount;
+    }
     async deleteStaleObjects(expectedObjects) {
         const objectsToDelete = [];
         let knownCount = 0;
@@ -615,8 +702,34 @@ class HassAdapter extends adapter_core_1.Adapter {
             const name = (0, objectSync_1.getHassName)(entity);
             const desc = entity.attributes?.attribution || undefined;
             const serviceType = entity.entity_id.split('.')[0];
-            const channelId = `${this.namespace}.entities.${entity.entity_id}`;
+            const channelId = this.getEntityChannelId(entity.entity_id);
             expectedObjects.add(channelId);
+            const deviceId = this.config.groupByDevice ? this.entityDevices.get(entity.entity_id) : undefined;
+            if (deviceId) {
+                const deviceObjectId = `${this.namespace}.entities.${(0, devices_1.getDeviceKey)(deviceId, this.FORBIDDEN_CHARS)}`;
+                if (!expectedObjects.has(deviceObjectId)) {
+                    expectedObjects.add(deviceObjectId);
+                    const device = this.devices.get(deviceId) || { name: deviceId };
+                    const deviceObj = {
+                        _id: deviceObjectId,
+                        type: 'device',
+                        common: {
+                            name: device.name,
+                        },
+                        native: {
+                            device_id: deviceId,
+                            hassName: device.name,
+                        },
+                    };
+                    if (device.manufacturer) {
+                        deviceObj.native.manufacturer = device.manufacturer;
+                    }
+                    if (device.model) {
+                        deviceObj.native.model = device.model;
+                    }
+                    objs.push(deviceObj);
+                }
+            }
             const channel = {
                 _id: channelId,
                 common: {
@@ -806,7 +919,8 @@ class HassAdapter extends adapter_core_1.Adapter {
             })
             : [];
         objs.push(...serviceObjects);
-        const deletedCount = (await this.deleteStaleObjects(expectedObjects)) +
+        const deletedCount = (await this.deleteObjectsOfOtherStructure()) +
+            (await this.deleteStaleObjects(expectedObjects)) +
             (await this.deleteObsoleteBooleanStates(noBooleanStateIds)) +
             (await this.deleteObsoleteServiceObjects(new Set(serviceObjects.map(obj => obj._id)), this.config.serviceObjects ? new Set(Object.keys(services)) : null));
         if (this.stopped) {
@@ -878,7 +992,9 @@ class HassAdapter extends adapter_core_1.Adapter {
             if (parts.length < 2) {
                 continue;
             }
-            const entityId = `${parts[0]}.${parts[1]}`;
+            // Objects grouped by device (entities.<device>.<domain>_<object_id>) are found by native.entity_id
+            const nativeEntityId = allObjects[id]?.native?.entity_id;
+            const entityId = typeof nativeEntityId === 'string' && nativeEntityId ? nativeEntityId : `${parts[0]}.${parts[1]}`;
             if (this.isEntityExcluded(entityId)) {
                 const ids = matchedByEntity.get(entityId);
                 if (ids) {
@@ -1022,11 +1138,11 @@ class HassAdapter extends adapter_core_1.Adapter {
             this.log.debug(`Entity filter: ignored state_changed for ${entity.entity_id}`);
             return;
         }
-        const id = `entities.${entity.entity_id}.`;
+        const channelObjectId = this.getEntityChannelId(entity.entity_id);
+        const id = `${channelObjectId.substring(this.namespace.length + 1)}.`;
         const lc = entity.last_changed ? new Date(entity.last_changed).getTime() : undefined;
         const ts = entity.last_updated ? new Date(entity.last_updated).getTime() : undefined;
         const name = (0, objectSync_1.getHassName)(entity);
-        const channelObjectId = `${this.namespace}.entities.${entity.entity_id}`;
         // Channels without native.hassName were written by an older version and get it with the next sync
         const knownName = this.hassObjects[channelObjectId]?.native?.hassName;
         if (typeof knownName === 'string' && knownName !== name) {
@@ -1156,6 +1272,14 @@ class HassAdapter extends adapter_core_1.Adapter {
                 }
             }
         });
+        this.hass.on('registry_updated', (eventType) => {
+            // Entities moved to another device, devices renamed, ...
+            if (this.stopped || !this.config.groupByDevice || !this.initialSyncCompleted) {
+                return;
+            }
+            this.log.debug(`HASS-Message: ${eventType}. Triggering synchronization.`);
+            this.debouncedSync();
+        });
         this.hass.on('connected', () => {
             if (!this.hassConnected) {
                 this.log.debug('Connected');
@@ -1198,6 +1322,10 @@ class HassAdapter extends adapter_core_1.Adapter {
                                         if (err) {
                                             this.log.error(`Cannot read services: ${err}`);
                                         }
+                                        await this.endSync();
+                                        return;
+                                    }
+                                    if (!(await this.loadDeviceRegistries()) || this.stopped) {
                                         await this.endSync();
                                         return;
                                     }

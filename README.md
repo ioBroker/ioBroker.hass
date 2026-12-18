@@ -218,8 +218,7 @@ with object path patterns (see above).
 -->
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 2.4.1 (2026-12-18)
 
 - (GermanBluefox) New option "Group entities by Home Assistant device": the entities of a device are created below a device object `entities.<device_id>` (default off, the object IDs stay unchanged). Switching the option changes the object IDs (#245)
 
@@ -244,12 +243,6 @@ with object path patterns (see above).
 ### 2.2.1 (2026-11-18)
 
 - (GermanBluefox) Avoid unhandled promise rejections (DB closed) during shutdown (#184)
-
-### 2.2.0 (2026-11-15)
-
-- (@GermanBluefox) State changes received during a resync or after a reconnect are no longer overwritten by the older snapshot
-- (@GermanBluefox) An invalid access token stops the connection attempts instead of retrying every 3 seconds
-- (@GermanBluefox) Requests pending when the connection is lost now fail with "connection lost" instead of never being answered
 
 Older changes can be found in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

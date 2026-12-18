@@ -65,11 +65,11 @@ function getBooleanSensorRole(deviceClass) {
 }
 /**
  * The part that the adapter appends to the name of the entity for the name of an object:
- * `<name>` for the channel, `<name> STATE`, `<name> STATE_BOOLEAN`, `<name> <attribute>`.
+ * `<name>` for the channel (and the device), `<name> STATE`, `<name> STATE_BOOLEAN`, `<name> <attribute>`.
  * Only for objects with native.hassName (services are named by their entity_id).
  */
 function getNameSuffix(obj) {
-    if (obj.type === 'channel') {
+    if (obj.type === 'channel' || obj.type === 'device') {
         return '';
     }
     if (obj._id.endsWith('.state_boolean')) {

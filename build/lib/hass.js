@@ -87,6 +87,10 @@ class HASS extends node_events_1.EventEmitter {
                 else if (response.event?.event_type === 'state_changed') {
                     this.emit('state_changed', response.event.data.new_state);
                 }
+                else if (response.event?.event_type === 'device_registry_updated' ||
+                    response.event?.event_type === 'entity_registry_updated') {
+                    this.emit('registry_updated', response.event.event_type);
+                }
             }
             else if (response.type === 'auth_required') {
                 const password = this.options.password || process.env.SUPERVISOR_TOKEN;
@@ -193,6 +197,24 @@ class HASS extends node_events_1.EventEmitter {
             this.sendCommand(this.socket, 'get_services', callback);
         }
     }
+    /** Reads the entity registry (entity_id, device_id, ... of every registered entity) */
+    getEntityRegistry(callback) {
+        if (!this._connected) {
+            callback('not connected');
+        }
+        else {
+            this.sendCommand(this.socket, 'config/entity_registry/list', callback);
+        }
+    }
+    /** Reads the device registry (id, name, name_by_user, manufacturer, model, ... of every device) */
+    getDeviceRegistry(callback) {
+        if (!this._connected) {
+            callback('not connected');
+        }
+        else {
+            this.sendCommand(this.socket, 'config/device_registry/list', callback);
+        }
+    }
     getPanels(callback) {
         if (!this._connected) {
             callback('not connected');
@@ -238,6 +260,7 @@ class HASS extends node_events_1.EventEmitter {
         }
         this.closed = true;
         this.removeAllListeners('state_changed');
+        this.removeAllListeners('registry_updated');
         if (this.socket) {
             this.socket.close();
         }
