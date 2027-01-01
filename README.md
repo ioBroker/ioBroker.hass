@@ -250,6 +250,6 @@ Older changes can be found in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
 The MIT License (MIT)
 
-Copyright (c) 2018-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2018-2027 bluefox <dogafox@gmail.com>
 
 See [LICENSE](LICENSE).
