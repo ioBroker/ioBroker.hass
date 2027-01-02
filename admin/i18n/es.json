@@ -1,15 +1,18 @@
 {
-    "Cleanup excluded entities on adapter start": "Limpiar las entidades excluidas al iniciar el adaptador.",
+    "Cleanup excluded entities on adapter start": "Eliminar los objetos de las entidades excluidas al iniciar el adaptador",
     "Exclude patterns (one per line)": "Patrones de exclusión (uno por línea)",
-    "Glob patterns, * wildcard. Lines starting with # are comments. Empty = filter off.": "Patrones glob, * como comodín. Las líneas que empiezan con # son comentarios. Vacío = filtro desactivado.",
-    "Home assistant IP": "IP del asistente de hogar",
-    "Home assistant WS Port": "Asistente doméstico Puerto WS",
-    "Secure": "¿HTTPS?",
+    "Glob patterns, * wildcard. Lines starting with # are comments. Empty = filter off.": "Patrones glob con * como comodín, comparados con el entity_id (p. ej., sensor.iob_*) o, si el patrón empieza por entities. o services., con la ruta del objeto. Las líneas que empiezan por # son comentarios. Vacío = filtro desactivado.",
+    "Home assistant IP": "Dirección IP o nombre de host de Home Assistant",
+    "Home assistant WS Port": "Puerto de Home Assistant",
+    "Access token": "Token de acceso",
+    "Secure": "Conexión segura (HTTPS)",
     "Verbose filter logging": "Registro detallado del filtro",
-    "When enabled, log each excluded entity_id individually during the initial adapter sync (requires loglevel info or debug).": "Cuando está activado, cada entity_id excluido se registra individualmente durante la sincronización inicial del adaptador (requiere loglevel info o debug).",
-    "When enabled, on each adapter start delete existing objects under entities.* whose entity_id matches the exclude patterns. Objects with custom adapter config (history/influxdb/sql) are kept and logged.": "Cuando está habilitada, en cada inicio del adaptador se eliminan los objetos existentes en entities.* cuyo entity_id coincida con los patrones de exclusión. Los objetos con configuración de adaptador personalizada (history/influxdb/sql) se conservan y se registran.",
+    "When enabled, log each excluded entity_id individually during the initial adapter sync (requires loglevel info or debug).": "Registra en el log, en la primera sincronización tras iniciar el adaptador, cada entity_id excluido y cada objeto eliminado por la limpieza (requiere el nivel de registro info o debug).",
+    "When enabled, on each adapter start delete existing objects under entities.* whose entity_id matches the exclude patterns. Objects with custom adapter config (history/influxdb/sql) are kept and logged.": "En cada inicio del adaptador, elimina los objetos existentes en entities.* de las entidades que coinciden con los patrones de exclusión, y los objetos que coinciden con un patrón de ruta de objeto. Los objetos con configuración personalizada (history/influxdb/sql) se conservan y se registran como advertencia.",
     "Ignore certificate errors": "Ignorar errores de certificado",
-    "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.": "Aceptar certificados autofirmados o no confiables de Home Assistant. Úselo solo en redes de confianza.",
+    "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.": "Aceptar certificados autofirmados o no confiables de Home Assistant. Usar solo en redes de confianza.",
     "Create objects for all services": "Crear objetos para todos los servicios",
-    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "Crea un objeto para cada servicio de Home Assistant en services.<domain>.<service>, también para los servicios de las integraciones. Escriba una cadena JSON con los datos del servicio para llamarlo."
+    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "Crea un objeto para cada servicio de Home Assistant en services.<domain>.<service>, también para los servicios de las integraciones. Para llamar al servicio, escribir en el objeto una cadena JSON con los datos del servicio.",
+    "Group entities by Home Assistant device": "Agrupar entidades por dispositivo de Home Assistant",
+    "Puts the entities of a device under entities.<device>. Switching changes the object IDs: custom settings (history/influxdb/sql) have to be set again.": "Coloca las entidades de un dispositivo en entities.<device>. Cambiar la opción modifica los ID de los objetos: la configuración personalizada (history/influxdb/sql) debe volver a definirse."
 }

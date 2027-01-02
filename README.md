@@ -16,7 +16,7 @@ This adapter allows the connecting of Home Assistant to ioBroker.
 
 ## Usage
 
-Create a long-term token in HASS and use it as PW (copy it also in the repeat field).
+Create a long-lived access token in Home Assistant (user profile, tab **Security**) and enter it as **Access token** (also in the repeat field).
 
 Then it should read out all attributes for all devices. Services might be controllable (e.g. "turn_on"). To control services, you have two options:
 
@@ -145,7 +145,7 @@ Please check it https://www.smarthomejetzt.de/mit-iobroker-auf-eine-home-assista
 
 ### Secure connection (wss)
 
-Enable **Secure** if Home Assistant is reachable via HTTPS. If Home Assistant uses a self-signed certificate or a certificate of your own (private) CA, the connection fails with `self-signed certificate` or `self-signed certificate in certificate chain`. In this case you can either
+Enable **Secure connection (HTTPS)** if Home Assistant is reachable via HTTPS. If Home Assistant uses a self-signed certificate or a certificate of your own (private) CA, the connection fails with `self-signed certificate` or `self-signed certificate in certificate chain`. In this case you can either
 
 - enable **Ignore certificate errors**. The certificate of Home Assistant is then not verified at all, so use this only in trusted networks, or
 - keep the verification and let Node.js trust the CA store of your operating system (where your own CA is installed): `iobroker object extend system.adapter.hass.0 '{"common":{"nodeProcessParams":["--use-system-ca"]}}'`
@@ -218,6 +218,11 @@ with object path patterns (see above).
 -->
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- (@Apollon77) Revised all texts and the translations
+
 ### 2.4.1 (2026-12-18)
 
 - (GermanBluefox) New option "Group entities by Home Assistant device": the entities of a device are created below a device object `entities.<device_id>` (default off, the object IDs stay unchanged). Switching the option changes the object IDs (#245)

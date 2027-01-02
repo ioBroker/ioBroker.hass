@@ -1,15 +1,18 @@
 {
-    "Cleanup excluded entities on adapter start": "适配器启动时清理排除的实体",
+    "Cleanup excluded entities on adapter start": "适配器启动时删除被排除实体的对象",
     "Exclude patterns (one per line)": "排除模式（每行一个）",
-    "Glob patterns, * wildcard. Lines starting with # are comments. Empty = filter off.": "Glob 模式，* 通配符。以 # 开头的行是注释。为空 = 过滤器关闭。",
-    "Home assistant IP": "家庭助理IP：",
-    "Home assistant WS Port": "家庭助理 WS 端口：",
-    "Secure": "HTTPS？",
-    "Verbose filter logging": "详细过滤器日志",
-    "When enabled, log each excluded entity_id individually during the initial adapter sync (requires loglevel info or debug).": "启用后，在适配器初始同步期间单独记录每个被排除的 entity_id（需要日志级别 info 或 debug）。",
-    "When enabled, on each adapter start delete existing objects under entities.* whose entity_id matches the exclude patterns. Objects with custom adapter config (history/influxdb/sql) are kept and logged.": "启用此功能后，每次适配器启动时，都会删除 entities.* 下 entity_id 与排除模式匹配的现有对象。具有自定义适配器配置（history/influxdb/sql）的对象将被保留并记录。",
+    "Glob patterns, * wildcard. Lines starting with # are comments. Empty = filter off.": "Glob 模式，* 为通配符，与 entity_id 匹配（例如 sensor.iob_*）；如果模式以 entities. 或 services. 开头，则与对象路径匹配。以 # 开头的行为注释。留空 = 不过滤。",
+    "Home assistant IP": "Home Assistant 的 IP 地址或主机名",
+    "Home assistant WS Port": "Home Assistant 端口",
+    "Access token": "访问令牌",
+    "Secure": "安全连接（HTTPS）",
+    "Verbose filter logging": "详细过滤日志",
+    "When enabled, log each excluded entity_id individually during the initial adapter sync (requires loglevel info or debug).": "在适配器启动后的首次同步中，将每个被排除的 entity_id 以及清理删除的每个对象逐一写入日志（需要日志级别 info 或 debug）。",
+    "When enabled, on each adapter start delete existing objects under entities.* whose entity_id matches the exclude patterns. Objects with custom adapter config (history/influxdb/sql) are kept and logged.": "每次适配器启动时，删除 entities.* 下与排除模式匹配的实体的现有对象，以及与对象路径模式匹配的对象。带有自定义设置（history/influxdb/sql）的对象将被保留，并以警告记录到日志中。",
     "Ignore certificate errors": "忽略证书错误",
-    "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.": "接受 Home Assistant 的自签名或其他不受信任的证书。仅在受信任的网络中使用。",
+    "Accept self-signed or otherwise untrusted certificates of Home Assistant. Use only in trusted networks.": "接受 Home Assistant 的自签名证书或其他不受信任的证书。仅在受信任的网络中使用。",
     "Create objects for all services": "为所有服务创建对象",
-    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "在 services.<domain>.<service> 下为 Home Assistant 的每个服务创建一个对象，包括集成的服务。写入包含服务数据的 JSON 字符串即可调用该服务。"
+    "Creates an object for every service of Home Assistant under services.<domain>.<service>, also for services of integrations. Write a JSON string with the service data to call it.": "为 Home Assistant 的每个服务在 services.<domain>.<service> 下创建一个对象，集成的服务也包括在内。向该对象写入包含服务数据的 JSON 字符串即可调用该服务。",
+    "Group entities by Home Assistant device": "按 Home Assistant 设备对实体分组",
+    "Puts the entities of a device under entities.<device>. Switching changes the object IDs: custom settings (history/influxdb/sql) have to be set again.": "将设备的实体放在 entities.<device> 下。切换此选项会改变对象 ID：自定义设置（history/influxdb/sql）需要重新设置。"
 }

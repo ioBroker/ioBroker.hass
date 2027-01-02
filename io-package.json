@@ -17,7 +17,7 @@
     },
     "desc": {
       "en": "Home Assistant connection for ioBroker",
-      "de": "Home Assistant Verbindung für ioBroker",
+      "de": "Home-Assistant-Verbindung für ioBroker",
       "ru": "Подключение Home Assistant для ioBroker",
       "pt": "Conexão do Home Assistant para ioBroker",
       "nl": "Home Assistant-verbinding voor ioBroker",
@@ -25,22 +25,22 @@
       "it": "Connessione Home Assistant per ioBroker",
       "es": "Conexión de Home Assistant para ioBroker",
       "pl": "Połączenie Home Assistant dla ioBroker",
-      "zh-cn": "ioBroker 的家庭助理连接",
+      "zh-cn": "ioBroker 的 Home Assistant 连接",
       "uk": "Підключення Home Assistant для ioBroker"
     },
     "news": {
       "2.4.1": {
         "en": "New option \"Group entities by Home Assistant device\": the entities of a device are created below a device object `entities.<device_id>` (default off, the object IDs stay unchanged). Switching the option changes the object IDs (#245)",
-        "de": "Neue Option „Objekte nach Home Assistant-Gerät gruppieren“: Die Entitäten eines Geräts werden untergeordnet. <device_id>`(Standard aus, Objektkennungen unverändert). Die Option ändert die Objekt-IDs (#245)",
-        "ru": "Новая опция «Группировать объекты по устройству Home Assistant»: объекты устройства создаются ниже объекта устройства «сущности». <device_id>`(по умолчанию выключен, идентификаторы объектов остаются без изменений). При переключении этой опции изменяются идентификаторы объектов (#245)",
-        "pt": "Nova opção “Agrupar entidades por dispositivo Home Assistant”: as entidades de um dispositivo são criadas abaixo delas. <device_id>`(padrão desativado, os IDs dos objetos). Mudar a opção muda os IDs do objeto (#245)",
-        "nl": "Nieuwe optie „Entiteiten groeperen op basis van een Home Assistant-apparaat”: de entiteiten van een apparaat worden aangemaakt onder de „entiteiten” van een apparaatobject. <device_id>`(standaard uitgeschakeld, de object-ID's blijven ongewijzigd). Als u de optie omschakelt, worden de object-ID's gewijzigd (#245)",
-        "fr": "Nouvelle option « Regrouper les entités par appareil Home Assistant » : les entités d'un appareil sont créées sous « entités ». <device_id>`(désactivé par défaut, l'ID des objets reste inchangé). Changer d'option change l'ID des objets (#245)",
-        "it": "Nuova opzione «Raggruppa le entità per dispositivo Home Assistant»: le entità vengono create sotto un oggetto. <device_id>`(default off, gli ID oggetto restano invariati). Cambiare opzione cambia gli ID oggetto (#245)",
-        "es": "Nueva opción «Agrupar entidades por dispositivo Home Assistant»: las entidades de un dispositivo se crean debajo de un objeto de dispositivo <device_id>`(por defecto, los ID de objeto no cambian). Cambiar la opción cambia los ID de los objetos (#245)",
-        "pl": "Nowa opcja „Grupuj elementy według urządzenia Home Assistant”: elementy urządzenia są tworzone poniżej obiektu urządzenia `entity. <device_id>`(domyślnie wyłączone, identyfikatory obiektów pozostają niezmienione). Zmiana opcji zmienia identyfikatory obiektów (#245)",
-        "uk": "Нова опція «Групувати об'єкти за пристроєм Home Assistant»: сутності пристрою створюються під об'єктом пристрою `сутностями». <device_id>`(за замовчуванням вимкнено, ідентифікатори об'єктів залишаються незмінними). Перемикання параметра змінює ідентифікатори об'єктів (#245)",
-        "zh-cn": "新选项 “按家庭助理设备对实体进行分组”：设备实体在设备对象 “实体” 下方创建。<device_id>`（默认关闭，对象 ID 保持不变）。切换该选项会更改对象 ID (#245)"
+        "de": "Neue Option „Entitäten nach Home-Assistant-Gerät gruppieren“: Die Entitäten eines Geräts werden unter einem Geräteobjekt `entities.<device_id>` angelegt (standardmäßig aus, die Objekt-IDs bleiben unverändert). Das Umschalten der Option ändert die Objekt-IDs (#245)",
+        "ru": "Новая опция «Группировать сущности по устройствам Home Assistant»: сущности устройства создаются под объектом устройства `entities.<device_id>` (по умолчанию выключена, ID объектов не меняются). Переключение опции меняет ID объектов (#245)",
+        "pt": "Nova opção “Agrupar entidades por dispositivo do Home Assistant”: as entidades de um dispositivo são criadas abaixo de um objeto de dispositivo `entities.<device_id>` (desativada por padrão, os IDs dos objetos não mudam). Mudar a opção altera os IDs dos objetos (#245)",
+        "nl": "Nieuwe optie „Entiteiten groeperen per Home Assistant-apparaat”: de entiteiten van een apparaat worden aangemaakt onder een apparaatobject `entities.<device_id>` (standaard uit, de object-ID's blijven ongewijzigd). Omschakelen van de optie wijzigt de object-ID's (#245)",
+        "fr": "Nouvelle option « Regrouper les entités par appareil Home Assistant » : les entités d'un appareil sont créées sous un objet appareil `entities.<device_id>` (désactivée par défaut, les ID des objets restent inchangés). Changer l'option modifie les ID des objets (#245)",
+        "it": "Nuova opzione «Raggruppa le entità per dispositivo Home Assistant»: le entità di un dispositivo vengono create sotto un oggetto dispositivo `entities.<device_id>` (disattivata per impostazione predefinita, gli ID degli oggetti restano invariati). Cambiare l'opzione modifica gli ID degli oggetti (#245)",
+        "es": "Nueva opción «Agrupar entidades por dispositivo de Home Assistant»: las entidades de un dispositivo se crean debajo de un objeto de dispositivo `entities.<device_id>` (desactivada por defecto, los ID de los objetos no cambian). Cambiar la opción modifica los ID de los objetos (#245)",
+        "pl": "Nowa opcja „Grupuj encje według urządzenia Home Assistant”: encje urządzenia są tworzone pod obiektem urządzenia `entities.<device_id>` (domyślnie wyłączona, identyfikatory obiektów pozostają bez zmian). Przełączenie opcji zmienia identyfikatory obiektów (#245)",
+        "uk": "Нова опція «Групувати сутності за пристроями Home Assistant»: сутності пристрою створюються під об’єктом пристрою `entities.<device_id>` (типово вимкнена, ID об’єктів не змінюються). Перемикання опції змінює ID об’єктів (#245)",
+        "zh-cn": "新选项“按 Home Assistant 设备对实体分组”：设备的实体创建在设备对象 `entities.<device_id>` 下（默认关闭，对象 ID 保持不变）。切换此选项会改变对象 ID (#245)"
       },
       "2.4.0": {
         "en": "Objects are renamed when their entity is renamed in Home Assistant. Names changed in ioBroker are kept (#179)\n**Breaking change**: `state_boolean` is only created for entities that can be switched with `turn_on`/`turn_off`, and read-only for `binary_sensor`, `update`, `calendar`, `schedule` and `group`. The `state_boolean` objects of other entities (e.g. `sensor`, `cover`) are deleted; objects with custom settings (e.g. history) are kept (#128)\n**Breaking change**: `state_boolean` is `null` instead of `false` while the entity is `unavailable` or `unknown` (#128)\nNew option \"Create objects for all services\": an object for every service of Home Assistant under `services.<domain>.<service>`, also for services of integrations (e.g. `dreame_vacuum.vacuum_clean_segment`). Services that return data (e.g. `weather.get_forecasts`) write it into the object (#115)\nErrors of service calls are logged with the message of Home Assistant",

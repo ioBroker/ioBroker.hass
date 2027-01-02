@@ -27,7 +27,7 @@
         },
         "password": {
             "type": "password",
-            "label": "Password",
+            "label": "Access token",
             "repeat": true,
             "visible": true,
             "xs": 12,
